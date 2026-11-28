@@ -33,7 +33,8 @@
     book: '<svg viewBox="0 0 24 24"><path d="M3.5 11.2L12 4l8.5 7.2V19a1.5 1.5 0 0 1-1.5 1.5h-3.5v-5.5h-7v5.5H5A1.5 1.5 0 0 1 3.5 19z"/></svg>',
     bolt: '<svg viewBox="0 0 24 24"><path d="M13 3L5 13h6l-1 8 8-10h-6z"/></svg>',
     user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
-    backspace: '<svg viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7z"/><path d="M13 9.5l5 5M18 9.5l-5 5"/></svg>',
+    backspace: '<svg viewBox="0 0 24 24"><path d="M9.5 5.5h10a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-10l-6-6.5z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></svg>',
+    shift: '<svg viewBox="0 0 24 24"><path d="M12 4.5l7.5 8.5h-4.5v6h-6v-6H4.5z"/></svg>',
   };
   const mascot = (name, size = "md", extra = "", id = "") =>
     `<img ${id ? `id="${id}"` : ""} class="mascot ${size} ${extra}" src="assets/mascot/${name}.svg" alt="" draggable="false">`;
@@ -327,9 +328,17 @@
       const pool = topicId === "all" ? allWords() : (D.vocab.find((t) => t.id === topicId) || { words: [] }).words;
       const picked = shuffle(weightedSample(pool, (w) => weightOf(state.progress.data.words[w.id]), Math.min(10, pool.length)));
       const half = Math.ceil(picked.length / 2); // first half: German -> English, second half: English -> German
+      const everyWord = allWords();
+      // English -> German: besides the word itself, accept any other German word that also means the shown English
+      // (e.g. "bye" is both "Tschüss" and "Auf Wiedersehen").
+      const germanFor = (w) => {
+        const key = stripEn(w.en[0]);
+        const same = everyWord.filter((o) => o.id !== w.id && o.en.some((e) => stripEn(e) === key));
+        return [w.de, ...w.alt, ...same.flatMap((o) => [o.de, ...o.alt])];
+      };
       qs = picked.map((w, i) => i < half
         ? { kind: "word", id: w.id, dir: "de-en", prompt: w.de, answers: w.en, display: w.en[0], noun: w.noun }
-        : { kind: "word", id: w.id, dir: "en-de", prompt: w.en[0], answers: [w.de, ...w.alt], display: w.de, noun: w.noun });
+        : { kind: "word", id: w.id, dir: "en-de", prompt: w.en[0], answers: germanFor(w), display: w.de, noun: w.noun });
     } else {
       const pool = topicId === "all" ? allExercises() : ((D.grammar.find((t) => t.id === topicId) || { exercises: [] }).exercises);
       qs = shuffle(weightedSample(pool, (e) => weightOf(state.progress.data.grammar[e.id]), Math.min(10, pool.length)))
@@ -347,11 +356,28 @@
     state.lesson = null;
   }
 
-  const ROWS = [["q", "w", "e", "r", "t", "z", "u", "i", "o", "p", "ü"], ["a", "s", "d", "f", "g", "h", "j", "k", "l", "ö", "ä"], ["y", "x", "c", "v", "b", "n", "m", "ß", "⌫"]];
-  const keyboardHTML = () => `<div class="kb" id="kb">${ROWS.map((r) => `<div class="kb-row">${r.map((k) => k === "⌫"
-    ? `<button class="key key-wide" type="button" tabindex="-1" data-k="⌫" aria-label="Delete">${I.backspace}</button>`
-    : `<button class="key" type="button" tabindex="-1" data-k="${k}">${k}</button>`).join("")}</div>`).join("")}
-    <div class="kb-row"><button class="key key-space" type="button" tabindex="-1" data-k=" ">space</button></div></div>`;
+  // Two keyboards: QWERTZ with ä ö ü ß when typing German, QWERTY when typing English. ⇧ = shift (one capital letter).
+  const KEYBOARDS = {
+    de: { n: 11, rows: ["qwertzuiopü".split(""), "asdfghjklöä".split(""), ["⇧", ..."yxcvbnmß".split(""), "⌫"], [" "]] },
+    en: { n: 10, rows: ["qwertyuiop".split(""), "asdfghjkl".split(""), ["⇧", ..."zxcvbnm".split(""), "⌫"], ["'", " "]] },
+  };
+  const keyHTML = (k) => {
+    if (k === "⇧") return `<button class="key key-wide key-shift" type="button" tabindex="-1" data-k="⇧" aria-label="Shift">${I.shift}</button>`;
+    if (k === "⌫") return `<button class="key key-wide" type="button" tabindex="-1" data-k="⌫" aria-label="Delete">${I.backspace}</button>`;
+    if (k === " ") return `<button class="key key-space" type="button" tabindex="-1" data-k=" ">space</button>`;
+    return `<button class="key" type="button" tabindex="-1" data-k="${k}">${k}</button>`;
+  };
+  const keyboardHTML = (lang) => `<div class="kb" id="kb" style="--n:${KEYBOARDS[lang].n}">${KEYBOARDS[lang].rows.map((r) => `<div class="kb-row">${r.map(keyHTML).join("")}</div>`).join("")}</div>`;
+  const hasCase = (c) => c.length === 1 && c !== "ß" && c.toLowerCase() !== c.toUpperCase();
+  function refreshKeys() {
+    const L = state.lesson;
+    if (!L) return;
+    $$(".key").forEach((k) => {
+      const c = k.dataset.k;
+      if (c === "⇧") k.classList.toggle("on", L.shift);
+      else if (hasCase(c)) k.textContent = L.shift ? c.toUpperCase() : c;
+    });
+  }
 
   function renderQuestion() {
     const L = state.lesson, q = L.qs[L.i];
@@ -371,7 +397,8 @@
     render(`<div class="lesson">
       <header class="lesson-top"><button class="x" id="quit" type="button" aria-label="Quit">${I.close}</button><div class="progress"><div class="fill" style="width:${pct}%"></div></div></header>
       <main class="lesson-body"><h2 class="lesson-title">${title}</h2>${body}</main>
-      <footer class="lesson-bottom" id="bottom"><button class="btn btn-green" id="check" type="button" disabled>Check</button>${keyboardHTML()}</footer></div>`);
+      <footer class="lesson-bottom" id="bottom"><button class="btn btn-green" id="check" type="button" disabled>Check</button>${keyboardHTML(q.kind === "word" && q.dir === "de-en" ? "en" : "de")}</footer></div>`);
+    L.shift = false;
     $("#quit").onclick = confirmQuit;
     $("#check").onclick = check;
     bindKeyboard();
@@ -398,8 +425,12 @@
   function press(ch) {
     const L = state.lesson;
     if (!L || L.phase !== "answer" || L.modal) return;
+    if (ch === "⇧") { L.shift = !L.shift; refreshKeys(); return; }
     if (ch === "⌫") L.typed = L.typed.slice(0, -1);
-    else if (L.typed.length < 40 && !(ch === " " && (!L.typed || L.typed.endsWith(" ")))) L.typed += ch;
+    else if (L.typed.length < 40 && !(ch === " " && (!L.typed || L.typed.endsWith(" ")))) {
+      L.typed += L.shift && hasCase(ch) ? ch.toUpperCase() : ch;
+      if (L.shift) { L.shift = false; refreshKeys(); } // shift capitalizes one letter, then switches off
+    }
     const t = $("#typed"), c = $("#check");
     if (t) t.textContent = L.typed;
     if (c) c.disabled = !L.typed.trim();
@@ -416,7 +447,7 @@
     }
     if (L.phase !== "answer") return;
     if (e.key === "Backspace") { e.preventDefault(); press("⌫"); }
-    else if (e.key.length === 1 && /[a-zA-ZäöüÄÖÜß ]/.test(e.key)) { e.preventDefault(); press(e.key.toLowerCase()); }
+    else if (e.key.length === 1 && /[a-zA-ZäöüÄÖÜß' ]/.test(e.key)) { e.preventDefault(); press(e.key); }
   }
 
   function record(q, ok) {
@@ -439,7 +470,16 @@
     const shown = q.kind === "gram" ? q.text.replace("___", q.display) : q.display;
     const bottom = $("#bottom");
     bottom.className = "lesson-bottom " + (ok ? "good" : "bad");
-    bottom.innerHTML = `<div class="fb"><div><strong>${ok ? pick(PRAISE) : "Correct answer:"}</strong>${ok ? "" : `<div class="fb-ans">${esc(shown)}</div>`}</div>
+    // Grading ignores capitals, but nudge: German nouns are written with a capital letter.
+    let tip = "";
+    if (ok && q.kind === "word" && q.dir === "en-de") {
+      const matched = q.answers.find((a) => norm(a) === norm(L.typed)) || "";
+      const m = /^(der|die|das) (\S+)$/.exec(matched);
+      const typedNoun = L.typed.trim().split(/\s+/)[1] || "";
+      if (m && typedNoun && typedNoun[0] === typedNoun[0].toLowerCase() && typedNoun[0] !== typedNoun[0].toUpperCase())
+        tip = `<div class="fb-tip">Tip: German nouns start with a capital letter: ${esc(matched)}</div>`;
+    }
+    bottom.innerHTML = `<div class="fb"><div><strong>${ok ? pick(PRAISE) : "Correct answer:"}</strong>${ok ? tip : `<div class="fb-ans">${esc(shown)}</div>`}</div>
       <button class="btn ${ok ? "btn-green" : "btn-red"}" id="next" type="button">Continue</button></div>`;
     $("#next").onclick = next;
     ["#blank", "#box"].forEach((s) => $(s) && $(s).classList.add(ok ? "ok" : "no"));

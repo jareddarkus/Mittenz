@@ -205,27 +205,31 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 .answer-box.ok { color: var(--green-t); } .answer-box.no { color: var(--red-t); }
 .caret { display: inline-block; width: 2px; height: 28px; margin-left: 1px; background: var(--blue); animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
-.lesson-bottom { padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); }
+.lesson-bottom { padding: 12px 6px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); }
 .lesson-bottom.good { background: var(--green-l); }
 .lesson-bottom.bad { background: var(--red-l); }
-.lesson-bottom > .btn { margin-bottom: 14px; }
-.fb { display: flex; flex-direction: column; gap: 16px; padding: 6px 8px 4px; }
+.lesson-bottom > .btn { width: calc(100% - 12px); margin: 0 6px 14px; }
+.fb { display: flex; flex-direction: column; gap: 16px; padding: 6px 6px 4px; }
 .fb strong { display: block; font-size: 22px; font-weight: 900; }
 .good .fb strong { color: var(--green-t); } .bad .fb strong { color: var(--red-t); }
+.fb-tip { margin-top: 6px; font-size: 16px; font-weight: 700; color: var(--green-t); }
 .fb-ans { margin-top: 4px; font-size: 17px; font-weight: 700; color: var(--red-t); }
 
-/* Custom German keyboard (replaces the system keyboard) */
-.kb { display: flex; flex-direction: column; gap: 8px; }
-.kb-row { display: flex; justify-content: center; gap: 5px; width: 100%; }
+/* Custom keyboards (German QWERTZ / English QWERTY); they replace the system keyboard */
+.kb { --gap: 3px; display: flex; flex-direction: column; gap: 6px; }
+.kb-row { display: flex; justify-content: center; gap: var(--gap); width: 100%; }
 .key {
-  flex: 0 0 calc((100% - 50px) / 11); height: 46px; padding: 0;
+  --kw: calc((100% - (var(--n) - 1) * var(--gap)) / var(--n));
+  flex: 0 0 var(--kw); height: 50px; padding: 0;
   display: flex; align-items: center; justify-content: center;
-  border: 2px solid var(--line); border-radius: 10px; background: var(--bg); box-shadow: 0 3px 0 var(--line);
-  font-size: 21px; font-weight: 700; color: var(--strong); transition: transform 0.04s, box-shadow 0.04s;
+  border: 2px solid var(--line); border-radius: 9px; background: var(--bg); box-shadow: 0 3px 0 var(--line);
+  font-size: 23px; font-weight: 700; color: var(--strong); transition: transform 0.04s, box-shadow 0.04s;
 }
 .key.down { transform: translateY(3px); box-shadow: 0 0 0 var(--line); background: var(--blue-l); border-color: var(--blue); }
-.key-wide { flex-basis: calc((100% - 50px) / 11 * 1.7); }
-.key-wide svg { width: 24px; height: 24px; }
+.key-wide { flex-basis: calc(var(--kw) * 1.5); }
+.key-wide svg { width: 25px; height: 25px; }
+.key-shift.on { background: var(--blue-l); border-color: var(--blue); color: var(--blue-t); box-shadow: 0 3px 0 var(--blue); }
+.key-shift.on svg { fill: currentColor; }
 .key-space { flex: 1 1 auto; font-size: 15px; letter-spacing: 0.8px; text-transform: uppercase; color: var(--muted); }
 
 /* Results */
