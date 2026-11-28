@@ -1,0 +1,501 @@
+(() => {
+  "use strict";
+
+  const D = window.MITTENZ_DATA;
+  const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+  const API = LOCAL ? "http://localhost:8787" : "https://mittenz-api.pokequest-realtime.workers.dev";
+  const app = document.getElementById("app");
+
+  /* ---------- helpers ---------- */
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const shuffle = (a) => {
+    a = [...a];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const store = {
+    get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+    del: (k) => { try { localStorage.removeItem(k); } catch {} },
+  };
+
+  const I = {
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    chev: '<svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    book: '<svg viewBox="0 0 24 24"><path d="M3.5 11.2L12 4l8.5 7.2V19a1.5 1.5 0 0 1-1.5 1.5h-3.5v-5.5h-7v5.5H5A1.5 1.5 0 0 1 3.5 19z"/></svg>',
+    bolt: '<svg viewBox="0 0 24 24"><path d="M13 3L5 13h6l-1 8 8-10h-6z"/></svg>',
+    user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
+    backspace: '<svg viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7z"/><path d="M13 9.5l5 5M18 9.5l-5 5"/></svg>',
+  };
+  const mascot = (name, size = "md", extra = "", id = "") =>
+    `<img ${id ? `id="${id}"` : ""} class="mascot ${size} ${extra}" src="assets/mascot/${name}.svg" alt="" draggable="false">`;
+
+  /* ---------- state + API ---------- */
+  const blank = () => ({ xp: 0, streak: 0, data: { language: null, words: {}, grammar: {} } });
+  const state = { token: store.get("mittenz_token"), user: null, progress: blank(), netError: false, lesson: null };
+
+  async function api(path, opts = {}) {
+    const headers = { "Content-Type": "application/json" };
+    if (state.token) headers.Authorization = "Bearer " + state.token;
+    let res;
+    try {
+      res = await fetch(API + path, { method: opts.method || "GET", headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+    } catch {
+      const e = new Error("Can't reach the server. Check your connection and try again.");
+      e.network = true;
+      throw e;
+    }
+    let json = {};
+    try { json = await res.json(); } catch {}
+    if (!res.ok) {
+      const e = new Error(json.error || "Something went wrong. Please try again.");
+      e.status = res.status;
+      throw e;
+    }
+    return json;
+  }
+
+  function normProgress(p) {
+    const d = (p && p.data) || {};
+    return { xp: (p && p.xp) || 0, streak: (p && p.streak) || 0, data: { ...d, language: d.language || null, words: d.words || {}, grammar: d.grammar || {} } };
+  }
+
+  let saveTimer = null;
+  let saveChain = Promise.resolve();
+  function saveProgress() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushProgress, 300);
+  }
+  function flushProgress() {
+    clearTimeout(saveTimer);
+    saveChain = saveChain
+      .then(() => {
+        const p = state.progress;
+        return api("/progress", { method: "PUT", body: { xp: p.xp, streak: p.streak, data: p.data } });
+      })
+      .catch((e) => console.warn("Could not save progress:", e.message));
+    return saveChain;
+  }
+
+  async function loadSession() {
+    if (!state.token) return;
+    try {
+      state.user = (await api("/me")).user;
+      state.progress = normProgress((await api("/progress")).progress);
+    } catch (e) {
+      if (e.status === 401) { store.del("mittenz_token"); state.token = null; state.user = null; }
+      else state.netError = true;
+    }
+  }
+
+  /* ---------- content helpers ---------- */
+  const allWords = () => D.vocab.flatMap((t) => t.words.map((w) => ({ ...w, topic: t.id })));
+  const allExercises = () => D.grammar.flatMap((t) => t.exercises.map((e) => ({ ...e, topic: t.id })));
+  const isKnown = (id) => (state.progress.data.words[id] || {}).last === true;
+  const counts = (t) => ({ known: t.words.filter((w) => isKnown(w.id)).length, total: t.words.length });
+  const bar = (n, total) => `<div class="bar"><div class="fill" style="width:${total ? Math.round((n / total) * 100) : 0}%"></div></div>`;
+
+  // Less likely to appear the more often you got it right; words you got wrong (gray) and unseen words come first.
+  const weightOf = (s) => (!s ? 1.5 : (s.last === true ? 0.35 : 1) / (1 + s.r * 0.5));
+  function weightedSample(items, wf, n) {
+    const pool = items.map((it) => ({ it, w: wf(it) }));
+    const out = [];
+    while (out.length < n && pool.length) {
+      let r = Math.random() * pool.reduce((s, p) => s + p.w, 0);
+      let idx = 0;
+      for (; idx < pool.length; idx++) { r -= pool[idx].w; if (r <= 0) break; }
+      out.push(pool.splice(Math.min(idx, pool.length - 1), 1)[0].it);
+    }
+    return out;
+  }
+
+  /* ---------- answer checking ---------- */
+  const norm = (s) =>
+    s.normalize("NFC").toLowerCase().trim()
+      .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+      .replace(/[.,!?¿¡;:"'’‘“”]/g, "").replace(/\s+/g, " ");
+  const stripEn = (s) => norm(s).replace(/^(the|a|an) /, "");
+  const isCorrect = (q, typed) => {
+    const f = q.kind === "word" && q.dir === "de-en" ? stripEn : norm;
+    const t = f(typed);
+    return !!t && q.answers.some((a) => f(a) === t);
+  };
+
+  /* ---------- router ---------- */
+  function go(path, replace) {
+    const h = "#/" + path;
+    if (replace) { history.replaceState(null, "", h); route(); }
+    else if (location.hash === h) route();
+    else location.hash = h;
+  }
+
+  function route() {
+    cleanupLesson();
+    window.scrollTo(0, 0);
+    const [a, b, c, d] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+    if (state.netError) return netErrorScreen();
+    if (!state.user) {
+      if (a === "signup" || a === "login") return authScreen(a);
+      return welcomeScreen();
+    }
+    if (!state.progress.data.language) return a === "language" ? languageScreen() : go("language", true);
+    switch (a) {
+      case "learn":
+        if (!b) return learnHome();
+        if (b === "words") return c ? wordsTopic(c) : wordsHome();
+        if (b === "grammar") return c ? grammarTopic(c) : grammarHome();
+        break;
+      case "quiz":
+        if (!b) return quizHome();
+        if ((b === "words" || b === "grammar") && !c) return quizPick(b);
+        if ((b === "words" || b === "grammar") && c === "play" && d) return startQuiz(b, d);
+        break;
+      case "profile": return profileScreen();
+      case "language": return languageScreen();
+    }
+    go("learn", true);
+  }
+
+  const render = (html) => (app.innerHTML = html);
+  const tabbar = (active) =>
+    `<nav class="tabbar">${[["learn", "Learn", I.book], ["quiz", "Quiz", I.bolt], ["profile", "Profile", I.user]]
+      .map(([k, label, icon]) => `<a class="tab ${active === k ? "active" : ""}" href="#/${k}" aria-label="${label}">${icon}</a>`).join("")}</nav>`;
+  const head = (title, back) => `<div class="page-head">${back ? `<a class="back" href="${back}" aria-label="Back">${I.back}</a>` : ""}<h1>${esc(title)}</h1></div>`;
+  const tabScreen = (active, inner) => render(`<div class="screen tabs">${inner}</div>${tabbar(active)}`);
+
+  /* ---------- auth screens ---------- */
+  function welcomeScreen() {
+    render(`<div class="screen center">
+      ${mascot("Normal2", "lg", "bob")}
+      <h1 class="wordmark">mittenz</h1>
+      <p class="tagline">Learn German the playful way.</p>
+      <div class="stack">
+        <a class="btn btn-green" href="#/signup">Get started</a>
+        <a class="btn btn-white" href="#/login">I already have an account</a>
+      </div></div>`);
+  }
+
+  function authScreen(mode) {
+    const signup = mode === "signup";
+    render(`<div class="screen">
+      <a class="back" href="#/welcome" aria-label="Back">${I.back}</a>
+      <div class="auth-head">${mascot("Normal1", "sm")}<h2>${signup ? "Create your profile" : "Welcome back"}</h2></div>
+      <form id="authForm" novalidate>
+        <label class="field"><input id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Email" aria-label="Email"></label>
+        <label class="field"><input id="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" placeholder="${signup ? "Password (at least 8 characters)" : "Password"}" aria-label="Password"></label>
+        <p class="error" id="err" role="alert"></p>
+        <button class="btn btn-green" id="submit" type="submit" disabled>${signup ? "Create account" : "Log in"}</button>
+      </form>
+      <p class="switch">${signup ? 'Already have an account? <a href="#/login">Log in</a>' : 'New here? <a href="#/signup">Create an account</a>'}</p></div>`);
+    const email = $("#email"), pass = $("#password"), btn = $("#submit"), err = $("#err");
+    const valid = () => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()) && pass.value.length >= (signup ? 8 : 1);
+    const refresh = () => { btn.disabled = !valid(); err.textContent = ""; };
+    email.addEventListener("input", refresh);
+    pass.addEventListener("input", refresh);
+    $("#authForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!valid() || btn.disabled) return;
+      btn.disabled = true; btn.textContent = "One moment...";
+      try {
+        const res = await api(signup ? "/auth/signup" : "/auth/login", { method: "POST", body: { email: email.value.trim(), password: pass.value } });
+        state.token = res.token; store.set("mittenz_token", res.token);
+        state.user = res.user;
+        state.progress = normProgress((await api("/progress")).progress);
+        go(state.progress.data.language ? "learn" : "language", true);
+      } catch (ex) {
+        err.textContent = ex.message;
+        btn.textContent = signup ? "Create account" : "Log in";
+        btn.disabled = !valid();
+      }
+    });
+  }
+
+  function netErrorScreen() {
+    render(`<div class="screen center">${mascot("Decisive1", "lg")}<h2 style="color:var(--strong)">Can't reach Mittenz</h2><p class="muted">Check your connection and try again.</p>
+      <div class="stack"><button class="btn btn-green" id="retry">Try again</button></div></div>`);
+    $("#retry").onclick = async () => { state.netError = false; render('<div class="loading"><div class="spinner"></div></div>'); await loadSession(); route(); };
+  }
+
+  function languageScreen() {
+    render(`<div class="screen">
+      <div class="speech-row" style="margin-top:12px">${mascot("Excited2", "md")}<div class="bubble">What do you want to learn?</div></div>
+      <div class="lang-list">${D.languages.map((l) => `<button class="lang-card" data-code="${l.code}" type="button"><span class="flag">${l.flag}</span><span>${esc(l.name)}</span></button>`).join("")}</div>
+      <p class="muted center-text">More languages are coming soon!</p>
+      <div class="bottom-bar"><button class="btn btn-green" id="continue" type="button" disabled>Continue</button></div></div>`);
+    let chosen = null;
+    $$(".lang-card").forEach((c) => (c.onclick = () => {
+      chosen = c.dataset.code;
+      $$(".lang-card").forEach((x) => x.classList.toggle("selected", x === c));
+      $("#continue").disabled = false;
+    }));
+    $("#continue").onclick = async () => {
+      if (!chosen) return;
+      $("#continue").disabled = true;
+      state.progress.data.language = chosen;
+      await flushProgress();
+      go("learn", true);
+    };
+  }
+
+  /* ---------- learn ---------- */
+  function learnHome() {
+    const all = allWords(), known = all.filter((w) => isKnown(w.id)).length;
+    tabScreen("learn", `${head("Learn")}
+      <a class="card" href="#/learn/grammar">${mascot("Decisive2", "xs")}<div class="card-t"><h3>Grammar</h3><p>${D.grammar.length} topics, with notes from Mittenz</p></div>${I.chev}</a>
+      <a class="card" href="#/learn/words">${mascot("Excited2", "xs")}<div class="card-t"><h3>Words</h3><p>${known} of ${all.length} words known</p></div>${I.chev}</a>`);
+  }
+
+  function wordsHome() {
+    const all = allWords(), known = all.filter((w) => isKnown(w.id)).length;
+    tabScreen("learn", `${head("Words", "#/learn")}
+      <div class="summary"><p>${known} of ${all.length} words known</p>${bar(known, all.length)}</div>
+      ${D.vocab.map((t) => { const c = counts(t); return `<a class="card" href="#/learn/words/${t.id}"><div class="ico ${c.known === c.total ? "green" : ""}">${t.icon}</div>
+        <div class="card-t"><h3>${esc(t.name)}</h3><p>${esc(t.de)}</p>${bar(c.known, c.total)}</div><span class="count">${c.known}/${c.total}</span></a>`; }).join("")}`);
+  }
+
+  function wordsTopic(id) {
+    const t = D.vocab.find((x) => x.id === id);
+    if (!t) return go("learn/words", true);
+    const c = counts(t);
+    tabScreen("learn", `${head(t.name, "#/learn/words")}
+      <div class="summary"><p>${c.known} of ${c.total} words known</p>${bar(c.known, c.total)}</div>
+      <table class="word-table"><thead><tr><th>German</th><th>English</th><th>Known</th></tr></thead><tbody>
+      ${t.words.map((w) => `<tr class="${isKnown(w.id) ? "known" : ""}"><td class="de">${esc(w.de)}</td><td>${esc(w.en[0])}</td><td><span class="dot">${I.check}</span></td></tr>`).join("")}
+      </tbody></table>
+      <div class="legend"><span class="known"><span class="dot"></span>known</span><span><span class="dot"></span>not learned yet</span></div>
+      <a class="btn btn-green practice" href="#/quiz/words/play/${t.id}">Practice these words</a>`);
+  }
+
+  function grammarHome() {
+    tabScreen("learn", `${head("Grammar", "#/learn")}${D.grammar.map((t) => `<a class="card" href="#/learn/grammar/${t.id}"><div class="ico">${t.icon}</div>
+      <div class="card-t"><h3>${esc(t.name)}</h3><p>${esc(t.de)}</p></div>${I.chev}</a>`).join("")}`);
+  }
+
+  function grammarTopic(id) {
+    const t = D.grammar.find((x) => x.id === id);
+    if (!t) return go("learn/grammar", true);
+    const sec = t.sections.map((s) => {
+      if (s.t === "p") return `<p class="g-p">${s.html}</p>`;
+      if (s.t === "table") return `<table class="g-table"><thead><tr>${s.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${s.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+      if (s.t === "mittenz") return `<div class="mittenz-note">${mascot(s.mood, "sm")}<div class="bubble">${s.html}</div></div>`;
+      return "";
+    }).join("");
+    tabScreen("learn", `${head(t.name, "#/learn/grammar")}${sec}<a class="btn btn-green practice" href="#/quiz/grammar/play/${t.id}">Practice this topic</a>`);
+  }
+
+  /* ---------- quiz menus ---------- */
+  function quizHome() {
+    tabScreen("quiz", `${head("Quiz")}
+      <a class="card" href="#/quiz/words">${mascot("Excited1", "xs")}<div class="card-t"><h3>Word quiz</h3><p>10 words: German to English, then English to German</p></div>${I.chev}</a>
+      <a class="card" href="#/quiz/grammar">${mascot("Decisive3", "xs")}<div class="card-t"><h3>Grammar quiz</h3><p>Fill in the blank</p></div>${I.chev}</a>`);
+  }
+
+  function quizPick(kind) {
+    const topics = kind === "words" ? D.vocab : D.grammar;
+    tabScreen("quiz", `${head(kind === "words" ? "Word quiz" : "Grammar quiz", "#/quiz")}
+      <p class="section-label">Choose</p>
+      <a class="card" href="#/quiz/${kind}/play/all"><div class="ico green">⭐</div><div class="card-t"><h3>All topics</h3><p>A mix of everything</p></div>${I.chev}</a>
+      ${topics.map((t) => `<a class="card" href="#/quiz/${kind}/play/${t.id}"><div class="ico">${t.icon}</div><div class="card-t"><h3>${esc(t.name)}</h3><p>${esc(t.de)}</p></div>${I.chev}</a>`).join("")}`);
+  }
+
+  /* ---------- quiz engine ---------- */
+  function startQuiz(kind, topicId) {
+    let qs = [];
+    if (kind === "words") {
+      const pool = topicId === "all" ? allWords() : (D.vocab.find((t) => t.id === topicId) || { words: [] }).words;
+      const picked = shuffle(weightedSample(pool, (w) => weightOf(state.progress.data.words[w.id]), Math.min(10, pool.length)));
+      const half = Math.ceil(picked.length / 2); // first half: German -> English, second half: English -> German
+      qs = picked.map((w, i) => i < half
+        ? { kind: "word", id: w.id, dir: "de-en", prompt: w.de, answers: w.en, display: w.en[0], noun: w.noun }
+        : { kind: "word", id: w.id, dir: "en-de", prompt: w.en[0], answers: [w.de, ...w.alt], display: w.de, noun: w.noun });
+    } else {
+      const pool = topicId === "all" ? allExercises() : ((D.grammar.find((t) => t.id === topicId) || { exercises: [] }).exercises);
+      qs = shuffle(weightedSample(pool, (e) => weightOf(state.progress.data.grammar[e.id]), Math.min(10, pool.length)))
+        .map((e) => ({ kind: "gram", id: e.id, text: e.text, hint: e.hint, answers: e.answers, display: e.answers[0] }));
+    }
+    if (!qs.length) return go("quiz", true);
+    state.lesson = { qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: "#/quiz/" + kind };
+    window.addEventListener("keydown", onKey);
+    renderQuestion();
+  }
+
+  function cleanupLesson() {
+    window.removeEventListener("keydown", onKey);
+    clearTimeout(repeatTimer);
+    state.lesson = null;
+  }
+
+  const ROWS = [["q", "w", "e", "r", "t", "z", "u", "i", "o", "p", "ü"], ["a", "s", "d", "f", "g", "h", "j", "k", "l", "ö", "ä"], ["y", "x", "c", "v", "b", "n", "m", "ß", "⌫"]];
+  const keyboardHTML = () => `<div class="kb" id="kb">${ROWS.map((r) => `<div class="kb-row">${r.map((k) => k === "⌫"
+    ? `<button class="key key-wide" type="button" tabindex="-1" data-k="⌫" aria-label="Delete">${I.backspace}</button>`
+    : `<button class="key" type="button" tabindex="-1" data-k="${k}">${k}</button>`).join("")}</div>`).join("")}
+    <div class="kb-row"><button class="key key-space" type="button" tabindex="-1" data-k=" ">space</button></div></div>`;
+
+  function renderQuestion() {
+    const L = state.lesson, q = L.qs[L.i];
+    const pct = Math.round((L.i / L.qs.length) * 100);
+    let title, body;
+    if (q.kind === "gram") {
+      const [pre, post] = q.text.split("___");
+      title = "Fill in the blank";
+      body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big sentence">${esc(pre)}<span class="blank" id="blank"><span id="typed"></span><i class="caret"></i></span>${esc(post)}</div></div>
+        <p class="hint">${esc(q.hint)}</p>`;
+    } else {
+      title = q.dir === "de-en" ? "Write this in English" : "Write this in German";
+      body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big">${esc(q.prompt)}</div></div>
+        ${q.noun && q.dir === "en-de" ? '<p class="hint">Include the article: der, die or das</p>' : ""}
+        <div class="answer-box" id="box"><span id="typed"></span><i class="caret"></i></div>`;
+    }
+    render(`<div class="lesson">
+      <header class="lesson-top"><button class="x" id="quit" type="button" aria-label="Quit">${I.close}</button><div class="progress"><div class="fill" style="width:${pct}%"></div></div></header>
+      <main class="lesson-body"><h2 class="lesson-title">${title}</h2>${body}</main>
+      <footer class="lesson-bottom" id="bottom"><button class="btn btn-green" id="check" type="button" disabled>Check</button>${keyboardHTML()}</footer></div>`);
+    $("#quit").onclick = confirmQuit;
+    $("#check").onclick = check;
+    bindKeyboard();
+  }
+
+  let repeatTimer = null;
+  function bindKeyboard() {
+    const kb = $("#kb");
+    const stop = () => { clearTimeout(repeatTimer); $$(".key.down").forEach((k) => k.classList.remove("down")); };
+    kb.addEventListener("pointerdown", (e) => {
+      const key = e.target.closest(".key");
+      if (!key) return;
+      e.preventDefault(); // never focus anything: the system keyboard must not appear
+      key.classList.add("down");
+      press(key.dataset.k);
+      if (key.dataset.k === "⌫") {
+        const rep = () => { press("⌫"); repeatTimer = setTimeout(rep, 70); };
+        repeatTimer = setTimeout(rep, 420);
+      }
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => kb.addEventListener(ev, stop));
+  }
+
+  function press(ch) {
+    const L = state.lesson;
+    if (!L || L.phase !== "answer" || L.modal) return;
+    if (ch === "⌫") L.typed = L.typed.slice(0, -1);
+    else if (L.typed.length < 40 && !(ch === " " && (!L.typed || L.typed.endsWith(" ")))) L.typed += ch;
+    const t = $("#typed"), c = $("#check");
+    if (t) t.textContent = L.typed;
+    if (c) c.disabled = !L.typed.trim();
+  }
+
+  function onKey(e) { // physical keyboard (desktop): same behaviour as the on-screen one
+    const L = state.lesson;
+    if (!L || L.modal || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (L.phase === "answer") { if (L.typed.trim()) check(); }
+      else if (L.phase === "feedback") next();
+      return;
+    }
+    if (L.phase !== "answer") return;
+    if (e.key === "Backspace") { e.preventDefault(); press("⌫"); }
+    else if (e.key.length === 1 && /[a-zA-ZäöüÄÖÜß ]/.test(e.key)) { e.preventDefault(); press(e.key.toLowerCase()); }
+  }
+
+  function record(q, ok) {
+    const bucket = q.kind === "word" ? state.progress.data.words : state.progress.data.grammar;
+    const s = bucket[q.id] || (bucket[q.id] = { r: 0, w: 0, last: null });
+    if (ok) { s.r++; s.last = true; } else { s.w++; s.last = false; }
+    saveProgress();
+  }
+
+  const PRAISE = ["Nice!", "Great job!", "Perfect!", "Awesome!", "Super!", "You got it!"];
+  function check() {
+    const L = state.lesson, q = L.qs[L.i];
+    if (L.phase !== "answer" || !L.typed.trim()) return;
+    const ok = isCorrect(q, L.typed);
+    L.phase = "feedback";
+    L.results.push({ q, ok, typed: L.typed });
+    if (ok) L.correct++;
+    record(q, ok);
+    clearTimeout(repeatTimer);
+    const shown = q.kind === "gram" ? q.text.replace("___", q.display) : q.display;
+    const bottom = $("#bottom");
+    bottom.className = "lesson-bottom " + (ok ? "good" : "bad");
+    bottom.innerHTML = `<div class="fb"><div><strong>${ok ? pick(PRAISE) : "Correct answer:"}</strong>${ok ? "" : `<div class="fb-ans">${esc(shown)}</div>`}</div>
+      <button class="btn ${ok ? "btn-green" : "btn-red"}" id="next" type="button">Continue</button></div>`;
+    $("#next").onclick = next;
+    ["#blank", "#box"].forEach((s) => $(s) && $(s).classList.add(ok ? "ok" : "no"));
+    $$(".caret").forEach((c) => c.remove());
+    $("#mascot").src = `assets/mascot/${ok ? pick(["Excited1", "Excited2", "Excited3"]) : "Decisive1"}.svg`;
+  }
+
+  function next() {
+    const L = state.lesson;
+    if (!L || L.phase !== "feedback") return;
+    L.i++;
+    if (L.i >= L.qs.length) return finishLesson();
+    L.typed = ""; L.phase = "answer";
+    renderQuestion();
+  }
+
+  async function finishLesson() {
+    const L = state.lesson;
+    L.phase = "done";
+    flushProgress();
+    const pct = Math.round((L.correct / L.qs.length) * 100);
+    const mood = pct >= 80 ? "Excited3" : pct >= 50 ? "Excited2" : "Normal3";
+    const title = pct === 100 ? "Perfect!" : pct >= 80 ? "Great job!" : pct >= 50 ? "Nice work!" : "Keep practicing!";
+    const missed = L.results.filter((r) => !r.ok);
+    render(`<div class="screen results">
+      ${mascot(mood, "lg", "bob")}<h1>${title}</h1>
+      <div class="stats"><div class="stat g"><div class="k">Correct</div><div class="v">${L.correct}/${L.qs.length}</div></div><div class="stat b"><div class="k">Accuracy</div><div class="v">${pct}%</div></div></div>
+      ${missed.length ? `<div class="review"><p class="section-label">To review</p><ul>${missed.map((r) => `<li>${esc(r.q.kind === "gram" ? r.q.text.replace("___", r.q.display) : (r.q.dir === "de-en" ? r.q.prompt + " = " + r.q.display : r.q.prompt + " = " + r.q.display))}<small>You wrote: ${esc(r.typed)}</small></li>`).join("")}</ul></div>` : ""}
+      <div style="height:96px"></div>
+      <div class="bottom-bar"><a class="btn btn-green" href="${L.back}">Continue</a></div></div>`);
+  }
+
+  function confirmQuit() {
+    const L = state.lesson;
+    if (!L || L.modal) return;
+    L.modal = true;
+    const m = document.createElement("div");
+    m.className = "modal";
+    m.innerHTML = `<div class="sheet">${mascot("Decisive1", "md")}<h3>Wait, don't go!</h3><p>Your answers so far are already saved.</p>
+      <button class="btn btn-green" id="keep" type="button">Keep learning</button><button class="btn btn-ghost" id="end" type="button">End session</button></div>`;
+    app.appendChild(m);
+    $("#keep").onclick = () => { L.modal = false; m.remove(); };
+    $("#end").onclick = () => { flushProgress(); location.hash = L.back; };
+  }
+
+  /* ---------- profile ---------- */
+  function profileScreen() {
+    const lang = D.languages.find((l) => l.code === state.progress.data.language);
+    tabScreen("profile", `${head("Profile")}
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin:6px 0 26px">${mascot("Normal2", "lg", "bob")}<h3 style="font-size:20px;color:var(--strong)">${esc(state.user.email)}</h3></div>
+      <div class="card" style="box-shadow:0 4px 0 var(--line)"><div class="ico">${lang ? lang.flag : "🌍"}</div><div class="card-t"><h3>Learning ${lang ? esc(lang.name) : ""}</h3><p>${lang ? esc(lang.native) : ""}</p></div></div>
+      <button class="btn btn-white" id="logout" type="button" style="color:var(--red);margin-top:8px">Log out</button>`);
+    $("#logout").onclick = async () => {
+      try { await api("/auth/logout", { method: "POST" }); } catch {}
+      store.del("mittenz_token");
+      state.token = null; state.user = null; state.progress = blank();
+      go("welcome", true);
+    };
+  }
+
+  /* ---------- app-like behaviour ---------- */
+  document.addEventListener("contextmenu", (e) => { if (!e.target.closest("input")) e.preventDefault(); });
+  ["gesturestart", "gesturechange"].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault()));
+  document.addEventListener("dragstart", (e) => e.preventDefault());
+  document.addEventListener("selectstart", (e) => { if (!e.target.closest || !e.target.closest("input")) e.preventDefault(); });
+
+  window.addEventListener("hashchange", route);
+  (async function boot() {
+    render('<div class="loading"><div class="spinner"></div></div>');
+    await loadSession();
+    route();
+  })();
+})();
