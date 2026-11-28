@@ -38,6 +38,20 @@
   const mascot = (name, size = "md", extra = "", id = "") =>
     `<img ${id ? `id="${id}"` : ""} class="mascot ${size} ${extra}" src="assets/mascot/${name}.svg" alt="" draggable="false">`;
 
+  /* ---------- theme: system / light / dark (saved on this device) ---------- */
+  const THEME_KEY = "mittenz_theme";
+  const themeMode = () => { const m = store.get(THEME_KEY); return m === "light" || m === "dark" ? m : "system"; };
+  const systemDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  function applyTheme() {
+    const m = themeMode();
+    const dark = m === "dark" || (m === "system" && !!systemDark && systemDark.matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    const meta = document.querySelector("meta[name=theme-color]");
+    if (meta) meta.content = dark ? "#131f24" : "#ffffff";
+  }
+  if (systemDark) { if (systemDark.addEventListener) systemDark.addEventListener("change", applyTheme); else systemDark.addListener(applyTheme); }
+  applyTheme();
+
   /* ---------- state + API ---------- */
   const blank = () => ({ xp: 0, streak: 0, data: { language: null, words: {}, grammar: {} } });
   const state = { token: store.get("mittenz_token"), user: null, progress: blank(), netError: false, lesson: null };
@@ -475,9 +489,18 @@
   function profileScreen() {
     const lang = D.languages.find((l) => l.code === state.progress.data.language);
     tabScreen("profile", `${head("Profile")}
-      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin:6px 0 26px">${mascot("Normal2", "lg", "bob")}<h3 style="font-size:20px;color:var(--strong)">${esc(state.user.email)}</h3></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin:6px 0 26px">${mascot("Normal2", "lg", "bob")}<h3 style="font-size:20px;color:var(--strong);max-width:100%;text-align:center;overflow-wrap:anywhere">${esc(state.user.email)}</h3></div>
       <div class="card" style="box-shadow:0 4px 0 var(--line)"><div class="ico">${lang ? lang.flag : "🌍"}</div><div class="card-t"><h3>Learning ${lang ? esc(lang.name) : ""}</h3><p>${lang ? esc(lang.native) : ""}</p></div></div>
-      <button class="btn btn-white" id="logout" type="button" style="color:var(--red);margin-top:8px">Log out</button>`);
+      <p class="section-label">Appearance</p>
+      <div class="seg" role="group" aria-label="Appearance">${[["system", "System"], ["light", "Light"], ["dark", "Dark"]]
+        .map(([k, l]) => `<button type="button" data-theme="${k}" aria-pressed="${themeMode() === k}">${l}</button>`).join("")}</div>
+      <p class="note">System follows your phone's setting.</p>
+      <button class="btn btn-white" id="logout" type="button" style="color:var(--red)">Log out</button>`);
+    $$(".seg button").forEach((b) => (b.onclick = () => {
+      store.set(THEME_KEY, b.dataset.theme);
+      applyTheme();
+      $$(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    }));
     $("#logout").onclick = async () => {
       try { await api("/auth/logout", { method: "POST" }); } catch {}
       store.del("mittenz_token");
