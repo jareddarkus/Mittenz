@@ -71,8 +71,8 @@ async function createSession(env, userId) {
   return token;
 }
 
-async function authUser(request, env) {
-  const m = /^Bearer (.+)$/.exec(request.headers.get("Authorization") || "");
+async function authUser(request, env, rawToken) {
+  const m = rawToken ? [null, rawToken] : /^Bearer (.+)$/.exec(request.headers.get("Authorization") || "");
   if (!m) return null;
   const row = await env.DB.prepare(
     "SELECT u.id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
@@ -85,7 +85,7 @@ async function authUser(request, env) {
 const validEmail = (e) => typeof e === "string" && e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request) });
 
     const { pathname } = new URL(request.url);
@@ -135,6 +135,17 @@ export default {
         return json(request, { ok: true });
       }
 
+      if (pathname === "/sync") {
+        if (request.headers.get("Upgrade") !== "websocket") return json(request, { error: "Expected WebSocket" }, 426);
+        const origin = request.headers.get("Origin");
+        if (origin && !ALLOWED_ORIGINS.includes(origin)) return json(request, { error: "Forbidden" }, 403);
+        // Browsers can't set headers on WebSockets, so the token rides in the subprotocol: ["mittenz", token]
+        const protocols = (request.headers.get("Sec-WebSocket-Protocol") || "").split(",").map((p) => p.trim());
+        const wsUser = protocols[0] === "mittenz" && protocols[1] ? await authUser(request, env, protocols[1]) : null;
+        if (!wsUser) return json(request, { error: "Unauthorized" }, 401);
+        return env.SYNC.get(env.SYNC.idFromName(wsUser.id)).fetch("https://sync/connect", request);
+      }
+
       const user = await authUser(request, env);
       if (!user) return json(request, { error: "Unauthorized" }, 401);
 
@@ -162,7 +173,14 @@ export default {
         )
           .bind(user.id, xp, streak, new Date().toISOString().slice(0, 10), dataStr, now())
           .run();
-        return json(request, { ok: true });
+        const progress = { xp, streak, last_active: new Date().toISOString().slice(0, 10), data, updated_at: now() };
+        ctx.waitUntil(
+          env.SYNC.get(env.SYNC.idFromName(user.id)).fetch("https://sync/broadcast", {
+            method: "POST",
+            body: JSON.stringify({ type: "progress", progress }),
+          }),
+        );
+        return json(request, { ok: true, progress });
       }
 
       return json(request, { error: "Not found" }, 404);
@@ -172,3 +190,36 @@ export default {
     }
   },
 };
+
+// One Durable Object per user = a live "room" holding that user's open WebSockets.
+export class UserSync {
+  constructor(state) {
+    this.state = state;
+  }
+  async fetch(request) {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/connect") {
+      const pair = new WebSocketPair();
+      this.state.acceptWebSocket(pair[1]); // hibernation API: idle sockets cost nothing
+      return new Response(null, { status: 101, webSocket: pair[0], headers: { "Sec-WebSocket-Protocol": "mittenz" } });
+    }
+    if (pathname === "/broadcast") {
+      const msg = await request.text();
+      for (const ws of this.state.getWebSockets()) {
+        try {
+          ws.send(msg);
+        } catch {}
+      }
+      return new Response("ok");
+    }
+    return new Response("Not found", { status: 404 });
+  }
+  webSocketMessage(ws, message) {
+    if (message === "ping") ws.send("pong");
+  }
+  webSocketClose(ws, code) {
+    try {
+      ws.close(code === 1005 ? 1000 : code, "bye");
+    } catch {}
+  }
+}
