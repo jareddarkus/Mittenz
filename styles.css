@@ -683,3 +683,16 @@ html.lesson-lock .lesson { height: var(--vvh, 100dvh); }
 .lesson.kb-open .chars .key { height: 42px; }
 .lesson.kb-open .lesson-bottom { padding-top: 6px; }
 .lesson.kb-open .hint { margin: 4px 0 0; }
+
+/* Levels (A1 ... C2) on the Vocabulary and Grammar tabs */
+.level-card { display: flex; align-items: center; gap: 16px; padding: 20px; margin-bottom: 20px; border: 2px solid var(--line); border-radius: 20px; background: var(--bg); box-shadow: 0 4px 0 var(--line); transition: transform 0.16s var(--ease), box-shadow 0.16s var(--ease), border-color 0.2s; }
+a.level-card:active { transform: translateY(4px); box-shadow: 0 0 0 var(--line); }
+@media (hover: hover) { a.level-card:hover { border-color: var(--muted); } }
+.lv-badge { flex: none; width: 64px; height: 64px; border-radius: 18px; background: var(--blue-l); color: var(--blue-t); display: grid; place-items: center; font-size: 24px; font-weight: 900; letter-spacing: 0.3px; }
+.lv-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.lv-body h3 { font-size: 20px; color: var(--strong); font-weight: 800; }
+.lv-body p { color: var(--muted); font-size: 15px; }
+.lv-chev, .lv-lock { flex: none; color: var(--muted); display: flex; } .lv-chev .chev, .lv-lock svg { width: 22px; height: 22px; }
+.level-card.locked { box-shadow: none; background: var(--soft); border-style: dashed; cursor: default; }
+.level-card.locked .lv-badge { background: var(--line); color: var(--muted); }
+.level-card.locked .lv-body h3 { color: var(--muted); }

@@ -38,6 +38,7 @@
     shift: '<svg viewBox="0 0 24 24"><path d="M12 4.5l7.5 8.5h-4.5v6h-6v-6H4.5z"/></svg>',
     tilde: '<svg viewBox="0 0 24 24"><path d="M4.5 13.5c2.2-4.5 4.4-4.5 7.5-1.5s5.3 3 7.5-1.5"/></svg>',
     people: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c0-3.6 3-5.5 6.5-5.5s6.5 1.9 6.5 5.5"/><path d="M16 5.3a3.4 3.4 0 0 1 0 6.4M18 14.8c2.2.6 3.5 2.3 3.5 5.2"/></svg>',
+    lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     speaker: '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.8a7.6 7.6 0 0 1 0 10.4"/></svg>',
   };
   const mascot = (name, size = "md", extra = "", id = "") =>
@@ -220,7 +221,8 @@
     switch (a) {
       case "words":
       case "grammar":
-        if (!b) return topics(a);
+        if (!b) return levels(a);
+        if (/^[A-C][12]$/.test(b)) return topics(a, b);
         if (b === "learn" && c) return a === "words" ? wordsTopic(c) : grammarTopic(c);
         if (b === "exams" && c === "play" && d) return startQuiz(a, d);
         return go(a, true); // old links (#/words/learn, #/words/exams) land on the topics
@@ -382,12 +384,31 @@
     if ((e.key === "Enter" || e.key === " ") && t && t.classList && t.classList.contains("tc-toggle")) { e.preventDefault(); toggleTopic(t.closest(".topic-card")); }
   });
 
-  function topics(kind) {
-    const isWords = kind === "words", list = isWords ? D.vocab : D.grammar;
-    const cnt = (t) => (isWords ? counts(t) : gramCounts(t));
+  /* ---------- levels: A1 ... C2. Vocabulary and Grammar first show the six levels; a level opens its topics ---------- */
+  const LEVELS = [["A1", "Beginner"], ["A2", "Elementary"], ["B1", "Intermediate"], ["B2", "Upper intermediate"], ["C1", "Advanced"], ["C2", "Mastery"]];
+  const topicLevel = (t) => t.level || "A1"; // a topic without a level is A1
+  const topicsOf = (kind, level) => (kind === "words" ? D.vocab : D.grammar).filter((t) => topicLevel(t) === level);
+  const topicCounts = (kind, t) => (kind === "words" ? counts(t) : gramCounts(t));
+  const levelCounts = (kind, level) => topicsOf(kind, level).reduce((a, t) => { const c = topicCounts(kind, t); return { known: a.known + c.known, prog: a.prog + c.prog, total: a.total + c.total }; }, { known: 0, prog: 0, total: 0 });
+  // Which topics an exam covers: "all", "level-A1" (every topic of that level) or one topic id.
+  const examTopics = (kind, id) => { const list = kind === "words" ? D.vocab : D.grammar; return id === "all" ? list : id.startsWith("level-") ? topicsOf(kind, id.slice(6)) : list.filter((t) => t.id === id); };
+  const backFor = (kind, id) => { if (id.startsWith("level-")) return `#/${kind}/${id.slice(6)}`; const t = examTopics(kind, id)[0]; return t ? `#/${kind}/${topicLevel(t)}` : `#/${kind}`; };
+
+  function levels(kind) {
     tabScreen(kind, `${head(SECTIONS[kind].title)}
-      <div class="all-box"><a class="btn btn-blue" href="#/${kind}/exams/play/all">Exam: all topics</a></div>
-      ${list.map((t) => topicCard(kind, t, cnt(t))).join("")}`);
+      ${LEVELS.map(([id, name]) => {
+        const list = topicsOf(kind, id);
+        if (!list.length) return `<div class="level-card locked" aria-disabled="true"><div class="lv-badge">${id}</div><div class="lv-body"><h3>${name}</h3><p>Coming soon</p></div><span class="lv-lock">${I.lock}</span></div>`;
+        return `<a class="level-card" href="#/${kind}/${id}"><div class="lv-badge">${id}</div><div class="lv-body"><h3>${name}</h3>${pbar(levelCounts(kind, id))}</div><span class="lv-chev">${I.chev}</span></a>`;
+      }).join("")}`);
+  }
+
+  function topics(kind, level) {
+    const list = topicsOf(kind, level);
+    if (!list.length) return go(kind, true);
+    tabScreen(kind, `${head(level, "#/" + kind, SECTIONS[kind].title)}
+      <div class="all-box"><a class="btn btn-blue" href="#/${kind}/exams/play/level-${level}">Exam: all topics</a></div>
+      ${list.map((t) => topicCard(kind, t, topicCounts(kind, t))).join("")}`);
   }
 
   const ST_CLASS = ["", "prog", "known"];
@@ -400,7 +421,7 @@
     if (!t) return go("words", true);
     const c = counts(t);
     prefetchClips(t.words.map((w) => w.de));
-    tabScreen("words", `${head(t.name, "#/words", "Vocabulary · Review")}
+    tabScreen("words", `${head(t.name, `#/words/${topicLevel(t)}`, "Vocabulary · Review")}
       <div class="summary">${pbar(c)}</div>
       ${wordTable(t)}
       <div class="legend"><span class="known"><span class="dot"></span>known</span><span class="prog"><span class="dot"></span>in progress</span><span><span class="dot"></span>not learned yet</span></div>
@@ -417,7 +438,7 @@
   function grammarTopic(id) {
     const t = D.grammar.find((x) => x.id === id);
     if (!t) return go("grammar", true);
-    tabScreen("grammar", `${head(t.name, "#/grammar", "Grammar · Review")}
+    tabScreen("grammar", `${head(t.name, `#/grammar/${topicLevel(t)}`, "Grammar · Review")}
       ${grammarBody(t)}
       <a class="btn btn-green practice" href="#/grammar/exams/play/${t.id}">Take the exam</a>`);
   }
@@ -428,7 +449,7 @@
   function startQuiz(kind, topicId) {
     let qs = [];
     if (kind === "words") {
-      const pool = topicId === "all" ? allWords() : (D.vocab.find((t) => t.id === topicId) || { words: [] }).words;
+      const pool = examTopics("words", topicId).flatMap((t) => t.words);
       const stats = state.progress.data.words, n = Math.min(10, pool.length);
       const st = (w) => stOf(stats[w.id]), rt = (w) => (stats[w.id] || {}).r || 0;
       // The direction depends on the word's state: gray (new) = shown in German, you translate to English; orange =
@@ -447,7 +468,7 @@
         ? { kind: "word", id: w.id, dir: "en-de", prompt: w.en[0], answers: germanFor(w), display: w.de, noun: w.noun }
         : { kind: "word", id: w.id, dir: "de-en", prompt: w.de, answers: w.en, display: w.en[0], noun: w.noun });
     } else {
-      const pool = topicId === "all" ? allExercises() : ((D.grammar.find((t) => t.id === topicId) || { exercises: [] }).exercises);
+      const pool = examTopics("grammar", topicId).flatMap((t) => t.exercises);
       qs = shuffle(prioritySample(pool, (e) => gramSt(e.id), (e) => 1 / (1 + ((state.progress.data.grammar[e.id] || {}).r || 0) * 0.3), Math.min(10, pool.length)))
         .map((e) => {
           const text = e.text.replace(/___(\s+___)+/g, "___"); // "Wo ___ ___?" is ONE blank for a two-word answer
@@ -457,7 +478,7 @@
     }
     if (!qs.length) return go(kind, true);
     prefetchClips(qs.map((q) => (q.kind === "gram" ? q.text.replace("___", q.display) : q.dir === "de-en" ? q.prompt : q.display))); // the recordings are ready before they are needed
-    state.lesson = { doneBefore: fullTopics(kind), kind, topicId, qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: "#/" + kind };
+    state.lesson = { doneBefore: fullTopics(kind), kind, topicId, qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: backFor(kind, topicId) };
     window.addEventListener("keydown", onKey);
     document.documentElement.classList.add("lesson-lock");
     clearInterval(vvTimer); vvTimer = setInterval(syncViewport, 300); // keeps the lesson exactly as tall as the visible area, even if the phone forgets to tell us
