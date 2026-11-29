@@ -382,7 +382,9 @@ html.theme-anim, html.theme-anim * { transition: background-color 0.3s ease, col
 /* =====================================================================
    Computers: sidebar layout, wider column, real keyboard (no on-screen keyboard)
    ===================================================================== */
-.side-logo, .tab-label, .chars, .enter-hint { display: none; }
+.side-brand, .side-logo, .tab-label, .chars, .enter-hint { display: none; }
+.app-ver { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; letter-spacing: 0.3px; }
+.side-ver { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: 0.3px; }
 .chars { gap: 8px; margin-top: 20px; flex-wrap: wrap; }
 .chars .key { --kw: 54px; flex: 0 0 54px; height: 48px; font-size: 22px; }
 .chars .key-wide { flex-basis: 72px; }
@@ -409,7 +411,8 @@ html.theme-anim, html.theme-anim * { transition: background-color 0.3s ease, col
     flex-direction: column; justify-content: flex-start; gap: 6px; padding: 26px 16px;
     border-top: 0; border-right: 2px solid var(--line);
   }
-  .side-logo { display: block; padding: 0 16px 24px; font-size: 32px; font-weight: 900; letter-spacing: -0.5px; color: var(--green); }
+  .side-brand { display: flex; align-items: baseline; gap: 8px; padding: 0 16px 24px; }
+  .side-logo { display: block; font-size: 32px; font-weight: 900; letter-spacing: -0.5px; color: var(--green); }
   .tab { flex: none; height: 54px; justify-content: flex-start; gap: 16px; padding: 0 16px; }
   .tab-label { display: inline; font-size: 15px; letter-spacing: 0.9px; text-transform: uppercase; font-weight: 800; }
   .tab:not(.active):hover { background: var(--soft); border-color: var(--line); }
@@ -453,3 +456,45 @@ html.theme-anim, html.theme-anim * { transition: background-color 0.3s ease, col
   .screen > .bottom-bar { animation-name: riseBar; }
   .tabbar.enter { animation-name: sideIn; }
 }
+
+/* Results: Retake (only when the lesson wasn't perfect) + Continue */
+.bar-actions { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+@media (min-width: 880px) {
+  .bar-actions { flex-direction: row; max-width: 520px; }
+  .bar-actions .btn { flex: 1; max-width: none; }
+}
+
+/* Topic cards (Words / Grammar tabs): tall, calm, with the count inside the progress bar and Review + Exam buttons */
+.topic-card { display: block; padding: 22px 20px; margin-bottom: 20px; border: 2px solid var(--line); border-radius: 20px; background: var(--bg); box-shadow: 0 4px 0 var(--line); }
+.tc-toggle { display: flex; flex-direction: column; gap: 18px; cursor: pointer; border-radius: 12px; }
+.tc-toggle:focus-visible { outline: 3px solid var(--blue); outline-offset: 6px; }
+.tc-head { display: flex; align-items: center; gap: 16px; }
+.tc-chev { margin-left: auto; display: flex; }
+.tc-chev svg { width: 22px; height: 22px; color: var(--muted); transition: transform 0.3s var(--ease); }
+.topic-card.open .tc-chev svg { transform: rotate(90deg); }
+/* collapsed by default; the buttons slide open (grid-rows trick = smooth height animation) */
+.tc-more { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 0.32s var(--ease), opacity 0.22s ease-out, visibility 0s linear 0.32s; }
+.tc-more-in { min-height: 0; overflow: hidden; }
+.topic-card.open .tc-more { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows 0.32s var(--ease), opacity 0.28s ease-out 0.05s, visibility 0s; }
+.topic-card.open { border-color: var(--blue); box-shadow: 0 4px 0 var(--blue); }
+@media (hover: hover) { .topic-card:not(.open):hover { border-color: var(--muted); } }
+.tc-head .ico { width: 60px; height: 60px; font-size: 32px; border-radius: 16px; }
+.tc-titles { min-width: 0; }
+.tc-titles h3 { font-size: 21px; font-weight: 800; color: var(--strong); }
+.tc-titles p { margin-top: 2px; font-size: 15px; color: var(--muted); }
+.tc-actions { display: flex; gap: 12px; padding-top: 20px; padding-bottom: 6px; }
+.tc-actions .btn { flex: 1; }
+.pbar { --pbar-text: #7a7a7a; position: relative; height: 28px; border-radius: 99px; background: var(--line); overflow: hidden; }
+:root[data-theme="dark"] .pbar { --pbar-text: #a9bac2; }
+.pbar .fill { height: 100%; background: var(--green); border-radius: 99px; transform-origin: left center; transition: width 0.6s var(--ease); }
+.pbar .lbl {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 800; letter-spacing: 0.3px; color: transparent;
+  background: linear-gradient(90deg, #fff var(--p), var(--pbar-text) var(--p)); -webkit-background-clip: text; background-clip: text;
+}
+.g-h { margin: 30px 0 4px; font-size: 24px; font-weight: 900; color: var(--strong); }
+.summary .pbar { margin-bottom: 4px; }
+@media (prefers-reduced-motion: no-preference) { .pbar .fill { animation: grow 0.9s var(--ease) 0.2s backwards; } }
+
+html { scroll-padding-bottom: calc(var(--tab-h) + 28px); }
+@media (min-width: 880px) { html { scroll-padding-bottom: 32px; } }

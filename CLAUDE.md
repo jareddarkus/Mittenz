@@ -4,6 +4,7 @@ Duolingo-style language-learning app, served via GitHub Pages from `main`.
 
 ## Workflow
 - Commit and push directly to `main` so the live app always has the latest updates (owner's standing instruction). No PRs unless asked.
+- VERSIONING (owner's rule): the app shows its version (small gray text after the logo in the sidebar, under the logo on the welcome screen, and at the bottom of Profile). On EVERY user-visible update bump it: `sed -i 's/OLD/NEW/g' index.html` (it appears once as `window.MITTENZ_VERSION` and in the `?v=` cache-busting query strings of styles.css/data.js/app.js). Patch for fixes, minor for features. At the end of every message that ships an update, tell the owner the new version so they can confirm they are looking at the latest build (browsers cache).
 - Test before pushing: the live site is what the owner opens on their phone.
 
 ## Layout
@@ -17,13 +18,14 @@ Duolingo-style language-learning app, served via GitHub Pages from `main`.
 - Look: minimalist, white, vibrant accents, playful (Duolingo-like). Nothing selectable; behaves like an app.
 - Answers are typed on the in-app keyboards (no system keyboard) in exams: QWERTZ with ä ö ü ß for German, QWERTY for English, both with a shift key; account forms use the normal keyboard.
 - Responsive: phones use a bottom tab bar and a 520px column. From 880px wide the same nav becomes a left sidebar (logo + labels) with a 720px content column, a wide bottom bar in exams (Check/Continue on the right) and a centered quit dialog. Mouse + keyboard devices (`(hover:hover) and (pointer:fine)`) hide the on-screen keyboard: they type on the real keyboard (Enter checks/continues) and get a small ⇧ ä ö ü ß bar for German questions. Touch devices (including wide iPads) keep the on-screen keyboard.
-- Corrections (capitals/umlauts) are shown with an underline in the same color as the text (not a highlight). The panel stays minimal: just the exact spelling (+ the noun rule when it applies), no praise word, no "Watch the capital letters" line.
+- Corrections are shown with an underline in the same color as the text (not a highlight), and ONLY for real slips: a noun written without its capital (Tag, Vater) or a spelled-out umlaut/ß (gruen). Never for "Danke"/"Hallo", sentence starts or lowercase words typed with a capital. The panel stays minimal: just the exact spelling (+ the noun rule when it applies), no praise word, no "Watch the capital letters" line.
 - The mascot "talks" in exams: frames 2 and 3 of the current emotion (Normal for questions, Excited when right, Decisive when wrong) alternate for ~0.5s, then it rests on frame 1 (`talk()` in `app.js`; off under reduced motion).
-- Navigation: bottom tabs are Words, Grammar, Profile. Words and Grammar each have two buttons, Learn and Exams, under a page title; sub-pages show a small tab label above the title. Routes: `#/words`, `#/words/learn[/topic]`, `#/words/exams[/play/<topic|all>]`, same for `#/grammar`.
+- Navigation: bottom tabs are Words, Grammar, Profile. Words and Grammar open straight to their topics: tall collapsed cards (an "All topics" card first), each with the count inside a progress bar; tapping a card reveals its two buttons (only one card open at a time; tapping elsewhere or Esc closes it), Review (`#/<tab>/learn/<topic|all>`) and Exam (`#/<tab>/exams/play/<topic|all>`). Sub-pages show a small tab label above the title. Old routes (`#/words/learn`, `#/words/exams`) redirect to the tab's topics.
 - Grading is lenient about capitals and umlaut spelling (ae/oe/ue/ss), but the feedback panel always shows the exact spelling with the differing letters highlighted (`spellingNotice` in `app.js`).
+- After a lesson that wasn't perfect the results screen offers Retake (same exam, fresh draw) next to Continue.
 - Motion: soft ease-out animations (see the Motion section at the end of `styles.css`). Use opacity/transform, fill-mode `backwards` (so :active press states still work), and keep everything off under `prefers-reduced-motion`.
 - Appearance (Profile): System / Light / Dark, saved on the device.
-- Word exam: 10 words, first 5 German->English then 5 English->German. Correct = green/known, wrong = gray. Right answers make a word appear less often.
+- Word exam: 10 words; the FIRST 5 you WRITE in German (English prompt, German keyboard), the NEXT 5 you write in English (German prompt). Correct = green/known, wrong = gray. Right answers make a word appear less often.
 - No AI features (decided: too costly).
 
 ## Local testing

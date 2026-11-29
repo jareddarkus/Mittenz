@@ -3,6 +3,7 @@
 
   const D = window.MITTENZ_DATA;
   const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+  const VERSION = window.MITTENZ_VERSION || "dev"; // set in index.html (also used to bust the cache)
   const API = LOCAL ? "http://localhost:8787" : "https://mittenz-api.pokequest-realtime.workers.dev";
   const app = document.getElementById("app");
 
@@ -171,13 +172,10 @@
     switch (a) {
       case "words":
       case "grammar":
-        if (!b) return hub(a);
-        if (b === "learn") return c ? (a === "words" ? wordsTopic(c) : grammarTopic(c)) : (a === "words" ? wordsLearn() : grammarLearn());
-        if (b === "exams") {
-          if (!c) return examsPick(a);
-          if (c === "play" && d) return startQuiz(a, d);
-        }
-        break;
+        if (!b) return topics(a);
+        if (b === "learn" && c) return a === "words" ? wordsTopic(c) : grammarTopic(c);
+        if (b === "exams" && c === "play" && d) return startQuiz(a, d);
+        return go(a, true); // old links (#/words/learn, #/words/exams) land on the topics
       case "profile": return profileScreen();
       case "language": return languageScreen();
     }
@@ -187,24 +185,27 @@
   const render = (html) => { app.classList.remove("with-side"); app.innerHTML = html; };
   // One nav element: a bottom bar on phones, a left sidebar (with logo + labels) on wide screens.
   const tabbar = (active) =>
-    `<nav class="tabbar"><a class="side-logo" href="#/words" aria-label="Mittenz">mittenz</a>${[["words", "Words", I.words], ["grammar", "Grammar", I.pencil], ["profile", "Profile", I.user]]
+    `<nav class="tabbar"><div class="side-brand"><a class="side-logo" href="#/words" aria-label="Mittenz">mittenz</a><span class="side-ver">v${esc(VERSION)}</span></div>${[["words", "Words", I.words], ["grammar", "Grammar", I.pencil], ["profile", "Profile", I.user]]
       .map(([k, label, icon]) => `<a class="tab ${active === k ? "active" : ""}" data-tab="${k}" href="#/${k}" aria-label="${label}">${icon}<span class="tab-label">${label}</span></a>`).join("")}</nav>`;
   const head = (title, back, eyebrow) => `<div class="page-head">${back ? `<a class="back" href="${back}" aria-label="Back">${I.back}</a>` : ""}<div class="page-titles">${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ""}<h1>${esc(title)}</h1></div></div>`;
-  // The tab bar element is kept between tab screens so the highlight can glide instead of flashing.
+  // The nav (sidebar / bottom bar) is never rebuilt or moved between tab screens: only the content area is swapped,
+  // so the nav doesn't flicker or replay its entrance animation, and the highlight can glide.
   function tabScreen(active, inner) {
-    const nav = $(".tabbar");
-    app.innerHTML = `<div class="screen tabs">${inner}</div>`;
+    const nav = $(".tabbar"), old = $(".screen.tabs");
+    const html = `<div class="screen tabs">${inner}</div>`;
     app.classList.add("with-side");
-    if (nav) {
-      app.appendChild(nav);
+    if (nav && old) {
+      old.outerHTML = html;
       $$(".tab", nav).forEach((t) => {
         const on = t.dataset.tab === active, was = t.classList.contains("active");
         t.classList.toggle("active", on);
         if (on && !was) { t.classList.remove("pop"); void t.offsetWidth; t.classList.add("pop"); }
       });
     } else {
-      app.insertAdjacentHTML("beforeend", tabbar(active));
-      $(".tabbar").classList.add("enter");
+      app.innerHTML = html + tabbar(active);
+      const n = $(".tabbar");
+      n.classList.add("enter");
+      n.addEventListener("animationend", () => n.classList.remove("enter"), { once: true });
     }
   }
 
@@ -213,6 +214,7 @@
     render(`<div class="screen center">
       ${mascot("Normal2", "lg", "bob")}
       <h1 class="wordmark">mittenz</h1>
+      <p class="app-ver">v${esc(VERSION)}</p>
       <p class="tagline">Learn German the playful way.</p>
       <div class="stack">
         <a class="btn btn-green" href="#/signup">Get started</a>
@@ -283,73 +285,89 @@
     };
   }
 
-  /* ---------- tabs: Words and Grammar, each with Learn + Exams ---------- */
-  const SECTIONS = {
-    words: {
-      title: "Words",
-      learnMascot: "Excited2", examsMascot: "Excited1",
-      learnSub: () => { const all = allWords(); return `${all.filter((w) => isKnown(w.id)).length} of ${all.length} words known`; },
-      examsSub: () => "10 words: German to English, then English to German",
-    },
-    grammar: {
-      title: "Grammar",
-      learnMascot: "Decisive2", examsMascot: "Decisive3",
-      learnSub: () => `${D.grammar.length} topics, with notes from Mittenz`,
-      examsSub: () => "Fill in the blank",
-    },
+  /* ---------- tabs: Words and Grammar. Each shows its topics; every topic has Review + Exam ---------- */
+  const SECTIONS = { words: { title: "Words" }, grammar: { title: "Grammar" } };
+
+  // Grammar progress = sentences you got right the last time you saw them.
+  const gramCounts = (t) => ({ known: t.exercises.filter((e) => (state.progress.data.grammar[e.id] || {}).last === true).length, total: t.exercises.length });
+  // Progress bar with the count inside it: white on the green part, gray on the rest (see .pbar in styles.css).
+  const pbar = (n, total) => {
+    const p = total ? Math.round((n / total) * 100) : 0;
+    return `<div class="pbar" style="--p:${p}%"><div class="fill" style="width:${p}%"></div><span class="lbl">${n}/${total}</span></div>`;
+  };
+  // A topic card is collapsed: tap it to reveal its Review + Exam buttons (only one card is open at a time).
+  const topicCard = (kind, t, c, o = {}) => {
+    const id = o.id || t.id, more = `tc-${kind}-${id}`;
+    return `<div class="topic-card">
+      <div class="tc-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="${more}">
+        <div class="tc-head"><div class="ico ${c.known === c.total ? "green" : ""}">${o.icon || t.icon}</div><div class="tc-titles"><h3>${esc(o.name || t.name)}</h3><p>${esc(o.sub || t.de)}</p></div><span class="tc-chev">${I.chev}</span></div>
+        ${pbar(c.known, c.total)}
+      </div>
+      <div class="tc-more" id="${more}" inert><div class="tc-more-in"><div class="tc-actions"><a class="btn btn-white" href="#/${kind}/learn/${id}">Review</a><a class="btn btn-green" href="#/${kind}/exams/play/${id}">Exam</a></div></div></div></div>`;
   };
 
-  function hub(kind) {
-    const S = SECTIONS[kind];
-    tabScreen(kind, `${head(S.title)}
-      <a class="card big" href="#/${kind}/learn">${mascot(S.learnMascot, "xs")}<div class="card-t"><h3>Learn</h3><p>${esc(S.learnSub())}</p></div>${I.chev}</a>
-      <a class="card big" href="#/${kind}/exams">${mascot(S.examsMascot, "xs")}<div class="card-t"><h3>Exams</h3><p>${esc(S.examsSub())}</p></div>${I.chev}</a>`);
+  function setTopicOpen(card, open) {
+    card.classList.toggle("open", open);
+    const t = $(".tc-toggle", card), more = $(".tc-more", card);
+    if (t) t.setAttribute("aria-expanded", String(open));
+    if (more) { if (open) more.removeAttribute("inert"); else more.setAttribute("inert", ""); } // hidden buttons can't be tabbed to
+    if (open) setTimeout(() => card.scrollIntoView({ block: "nearest", behavior: "smooth" }), 330); // keep the buttons in view
+  }
+  function toggleTopic(card) {
+    $$(".topic-card.open").forEach((c) => { if (c !== card) setTopicOpen(c, false); }); // a different topic closes the others
+    setTopicOpen(card, !card.classList.contains("open"));
+  }
+  // One delegated listener for all topic cards (they are re-created on every render).
+  document.addEventListener("click", (e) => {
+    const card = e.target.closest && e.target.closest(".topic-card");
+    $$(".topic-card.open").forEach((c) => { if (c !== card) setTopicOpen(c, false); }); // clicking anywhere else closes
+    if (card && e.target.closest(".tc-toggle")) toggleTopic(card);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") $$(".topic-card.open").forEach((c) => setTopicOpen(c, false));
+    const t = e.target;
+    if ((e.key === "Enter" || e.key === " ") && t && t.classList && t.classList.contains("tc-toggle")) { e.preventDefault(); toggleTopic(t.closest(".topic-card")); }
+  });
+
+  function topics(kind) {
+    const isWords = kind === "words", list = isWords ? D.vocab : D.grammar;
+    const cnt = (t) => (isWords ? counts(t) : gramCounts(t));
+    const all = list.reduce((a, t) => { const c = cnt(t); return { known: a.known + c.known, total: a.total + c.total }; }, { known: 0, total: 0 });
+    tabScreen(kind, `${head(SECTIONS[kind].title)}
+      ${topicCard(kind, null, all, { id: "all", icon: "⭐", name: "All topics", sub: isWords ? "Everything together" : "All grammar together" })}
+      ${list.map((t) => topicCard(kind, t, cnt(t))).join("")}`);
   }
 
-  function wordsLearn() {
-    const all = allWords(), known = all.filter((w) => isKnown(w.id)).length;
-    tabScreen("words", `${head("Learn", "#/words", "Words")}
-      <div class="summary"><p>${known} of ${all.length} words known</p>${bar(known, all.length)}</div>
-      ${D.vocab.map((t) => { const c = counts(t); return `<a class="card" href="#/words/learn/${t.id}"><div class="ico ${c.known === c.total ? "green" : ""}">${t.icon}</div>
-        <div class="card-t"><h3>${esc(t.name)}</h3><p>${esc(t.de)}</p>${bar(c.known, c.total)}</div><span class="count">${c.known}/${c.total}</span></a>`; }).join("")}`);
-  }
+  const wordTable = (t) => `<table class="word-table"><thead><tr><th>German</th><th>English</th><th>Known</th></tr></thead><tbody>
+      ${t.words.map((w) => `<tr class="${isKnown(w.id) ? "known" : ""}"><td class="de">${esc(w.de)}</td><td>${esc(w.en[0])}</td><td><span class="dot">${I.check}</span></td></tr>`).join("")}
+      </tbody></table>`;
 
   function wordsTopic(id) {
-    const t = D.vocab.find((x) => x.id === id);
-    if (!t) return go("words/learn", true);
-    const c = counts(t);
-    tabScreen("words", `${head(t.name, "#/words/learn", "Words · Learn")}
-      <div class="summary"><p>${c.known} of ${c.total} words known</p>${bar(c.known, c.total)}</div>
-      <table class="word-table"><thead><tr><th>German</th><th>English</th><th>Known</th></tr></thead><tbody>
-      ${t.words.map((w) => `<tr class="${isKnown(w.id) ? "known" : ""}"><td class="de">${esc(w.de)}</td><td>${esc(w.en[0])}</td><td><span class="dot">${I.check}</span></td></tr>`).join("")}
-      </tbody></table>
+    const one = D.vocab.find((x) => x.id === id);
+    if (!one && id !== "all") return go("words", true);
+    const list = one ? [one] : D.vocab;
+    const known = list.reduce((a, t) => a + counts(t).known, 0), total = list.reduce((a, t) => a + t.words.length, 0);
+    tabScreen("words", `${head(one ? one.name : "All topics", "#/words", "Words · Review")}
+      <div class="summary">${pbar(known, total)}</div>
+      ${list.map((t) => (one ? "" : `<p class="section-label">${esc(t.name)}</p>`) + wordTable(t)).join("")}
       <div class="legend"><span class="known"><span class="dot"></span>known</span><span><span class="dot"></span>not learned yet</span></div>
-      <a class="btn btn-green practice" href="#/words/exams/play/${t.id}">Practice these words</a>`);
+      <a class="btn btn-green practice" href="#/words/exams/play/${id}">Take the exam</a>`);
   }
 
-  function grammarLearn() {
-    tabScreen("grammar", `${head("Learn", "#/grammar", "Grammar")}${D.grammar.map((t) => `<a class="card" href="#/grammar/learn/${t.id}"><div class="ico">${t.icon}</div>
-      <div class="card-t"><h3>${esc(t.name)}</h3><p>${esc(t.de)}</p></div>${I.chev}</a>`).join("")}`);
-  }
+  const grammarBody = (t) => t.sections.map((s) => {
+    if (s.t === "p") return `<p class="g-p">${s.html}</p>`;
+    if (s.t === "table") return `<table class="g-table"><thead><tr>${s.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${s.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    if (s.t === "mittenz") return `<div class="mittenz-note">${mascot(s.mood, "sm")}<div class="bubble">${s.html}</div></div>`;
+    return "";
+  }).join("");
 
   function grammarTopic(id) {
-    const t = D.grammar.find((x) => x.id === id);
-    if (!t) return go("grammar/learn", true);
-    const sec = t.sections.map((s) => {
-      if (s.t === "p") return `<p class="g-p">${s.html}</p>`;
-      if (s.t === "table") return `<table class="g-table"><thead><tr>${s.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${s.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-      if (s.t === "mittenz") return `<div class="mittenz-note">${mascot(s.mood, "sm")}<div class="bubble">${s.html}</div></div>`;
-      return "";
-    }).join("");
-    tabScreen("grammar", `${head(t.name, "#/grammar/learn", "Grammar · Learn")}${sec}<a class="btn btn-green practice" href="#/grammar/exams/play/${t.id}">Practice this topic</a>`);
-  }
-
-  function examsPick(kind) {
-    const topics = kind === "words" ? D.vocab : D.grammar;
-    tabScreen(kind, `${head("Exams", "#/" + kind, SECTIONS[kind].title)}
-      <p class="section-label">Choose</p>
-      <a class="card" href="#/${kind}/exams/play/all"><div class="ico green">⭐</div><div class="card-t"><h3>All topics</h3><p>A mix of everything</p></div>${I.chev}</a>
-      ${topics.map((t) => `<a class="card" href="#/${kind}/exams/play/${t.id}"><div class="ico">${t.icon}</div><div class="card-t"><h3>${esc(t.name)}</h3><p>${esc(t.de)}</p></div>${I.chev}</a>`).join("")}`);
+    const one = D.grammar.find((x) => x.id === id);
+    if (!one && id !== "all") return go("grammar", true);
+    const list = one ? [one] : D.grammar;
+    tabScreen("grammar", `${head(one ? one.name : "All topics", "#/grammar", "Grammar · Review")}
+      ${list.map((t) => (one ? "" : `<h2 class="g-h">${esc(t.name)}</h2>`) + grammarBody(t)).join("")}
+      <a class="btn btn-green practice" href="#/grammar/exams/play/${id}">Take the exam</a>`);
   }
 
   /* ---------- quiz engine ---------- */
@@ -358,7 +376,7 @@
     if (kind === "words") {
       const pool = topicId === "all" ? allWords() : (D.vocab.find((t) => t.id === topicId) || { words: [] }).words;
       const picked = shuffle(weightedSample(pool, (w) => weightOf(state.progress.data.words[w.id]), Math.min(10, pool.length)));
-      const half = Math.ceil(picked.length / 2); // first half: German -> English, second half: English -> German
+      const half = Math.ceil(picked.length / 2); // first half: you WRITE German (English prompt), second half: you write English
       const everyWord = allWords();
       // English -> German: besides the word itself, accept any other German word that also means the shown English
       // (e.g. "bye" is both "Tschüss" and "Auf Wiedersehen").
@@ -368,8 +386,8 @@
         return [w.de, ...w.alt, ...same.flatMap((o) => [o.de, ...o.alt])];
       };
       qs = picked.map((w, i) => i < half
-        ? { kind: "word", id: w.id, dir: "de-en", prompt: w.de, answers: w.en, display: w.en[0], noun: w.noun }
-        : { kind: "word", id: w.id, dir: "en-de", prompt: w.en[0], answers: germanFor(w), display: w.de, noun: w.noun });
+        ? { kind: "word", id: w.id, dir: "en-de", prompt: w.en[0], answers: germanFor(w), display: w.de, noun: w.noun }
+        : { kind: "word", id: w.id, dir: "de-en", prompt: w.de, answers: w.en, display: w.en[0], noun: w.noun });
     } else {
       const pool = topicId === "all" ? allExercises() : ((D.grammar.find((t) => t.id === topicId) || { exercises: [] }).exercises);
       qs = shuffle(weightedSample(pool, (e) => weightOf(state.progress.data.grammar[e.id]), Math.min(10, pool.length)))
@@ -378,8 +396,8 @@
           return { kind: "gram", id: e.id, text: e.text, hint: e.hint, answers: e.answers, sentenceStart: start, display: start ? capFirst(e.answers[0]) : e.answers[0] };
         });
     }
-    if (!qs.length) return go(kind + "/exams", true);
-    state.lesson = { qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: "#/" + kind + "/exams" };
+    if (!qs.length) return go(kind, true);
+    state.lesson = { kind, topicId, qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: "#/" + kind };
     window.addEventListener("keydown", onKey);
     renderQuestion();
   }
@@ -529,29 +547,31 @@
 
   const PRAISE = ["Nice!", "Great job!", "Perfect!", "Awesome!", "Super!", "You got it!"];
 
-  // An answer can be accepted yet not written exactly right: "guten tag" vs "Guten Tag", or "gruen" vs "grün".
-  // Grading stays lenient, but we show the exact form with the differing letters highlighted.
+  // An answer can be accepted yet have a real spelling slip. We only mention two kinds, nothing else:
+  //  - a NOUN written without its capital ("guten tag" -> Tag, "der vater" -> Vater): a noun is a capitalized word
+  //    that isn't the first word of the answer ("Danke", "Hallo", a sentence start etc. are NOT flagged);
+  //  - an umlaut / ß spelled out ("gruen" -> grün, "weiss" -> weiß).
+  // Grading stays lenient; we show the exact form with the wrong letters underlined.
   const capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   function spellingNotice(q, typed) {
     if (q.kind === "word" && q.dir === "de-en") return ""; // English answers: no spelling rules to teach
     const t = typed.trim().replace(/\s+/g, " ");
     const matched = q.answers.find((a) => norm(a) === norm(t));
-    if (!matched) return "";
-    const canon = q.sentenceStart ? capFirst(matched) : matched; // a blank at the start of a sentence is capitalized
-    if (t === canon) return "";
-    const cw = canon.split(" "), tw = t.split(" ");
-    let caps = false, accents = false;
+    if (!matched || t === matched) return "";
+    const cw = matched.split(" "), tw = t.split(" ");
+    let flagged = false, nounCaps = false;
     const html = cw.map((c, i) => {
       const x = tw[i] || "";
       if (c === x) return esc(c);
-      if (c.toLowerCase() === x.toLowerCase()) caps = true; else accents = true;
-      if (c[0] !== x[0] && c[0].toLowerCase() === (x[0] || "").toLowerCase()) caps = true;
+      const missingNounCapital = i > 0 && /^[A-ZÄÖÜ]/.test(c) && c[0] !== x[0] && c[0].toLowerCase() === (x[0] || "").toLowerCase();
+      const spelledOut = c.toLowerCase() !== x.toLowerCase(); // ae/oe/ue/ss instead of ä/ö/ü/ß
+      if (!missingNounCapital && !spelledOut) return esc(c); // e.g. "guten" vs "Guten": not worth mentioning
+      flagged = true; if (missingNounCapital) nounCaps = true;
       if (c.length === x.length) return [...c].map((ch, j) => (ch === x[j] ? esc(ch) : `<span class="hl">${esc(ch)}</span>`)).join("");
       return `<span class="hl">${esc(c)}</span>`;
     }).join(" ");
-    // Kept short on purpose: just the exact spelling (differences underlined) + the noun rule when it applies.
-    const noun = caps && (/^(der|die|das) /.test(canon) || cw.slice(1).some((w) => /^[A-ZÄÖÜ]/.test(w)));
-    return `<div class="fb-note"><b>${html}</b>${noun ? '<span class="fb-sub">In German, nouns always start with a capital letter.</span>' : ""}</div>`;
+    if (!flagged) return "";
+    return `<div class="fb-note"><b>${html}</b>${nounCaps ? '<span class="fb-sub">In German, nouns always start with a capital letter.</span>' : ""}</div>`;
   }
 
   function check() {
@@ -602,8 +622,11 @@
       ${mascot(mood, "lg", "bob")}<h1>${title}</h1>
       <div class="stats"><div class="stat g"><div class="k">Correct</div><div class="v">${L.correct}/${L.qs.length}</div></div><div class="stat b"><div class="k">Accuracy</div><div class="v">${pct}%</div></div></div>
       ${missed.length ? `<div class="review"><p class="section-label">To review</p><ul>${missed.map((r) => `<li>${esc(r.q.kind === "gram" ? r.q.text.replace("___", r.q.display) : (r.q.dir === "de-en" ? r.q.prompt + " = " + r.q.display : r.q.prompt + " = " + r.q.display))}<small>You wrote: ${esc(r.typed)}</small></li>`).join("")}</ul></div>` : ""}
-      <div style="height:96px"></div>
-      <div class="bottom-bar"><a class="btn btn-green" href="${L.back}">Continue</a></div></div>`);
+      <div style="height:${missed.length ? 170 : 96}px"></div>
+      <div class="bottom-bar"><div class="bar-actions">${missed.length ? '<button class="btn btn-white" id="retake" type="button">Retake</button>' : ""}<a class="btn btn-green" href="${L.back}">Continue</a></div></div></div>`);
+    // Not perfect? Offer to take the same exam again (a fresh draw, which favors the words/sentences you missed).
+    const rt = $("#retake");
+    if (rt) rt.onclick = () => { window.scrollTo(0, 0); startQuiz(L.kind, L.topicId); };
   }
 
   function confirmQuit() {
@@ -629,7 +652,8 @@
       <div class="seg" role="group" aria-label="Appearance">${[["system", "System"], ["light", "Light"], ["dark", "Dark"]]
         .map(([k, l]) => `<button type="button" data-theme="${k}" aria-pressed="${themeMode() === k}">${l}</button>`).join("")}</div>
       <p class="note">System follows your phone's setting.</p>
-      <button class="btn btn-white" id="logout" type="button" style="color:var(--red)">Log out</button>`);
+      <button class="btn btn-white" id="logout" type="button" style="color:var(--red)">Log out</button>
+      <p class="app-ver" style="margin-top:22px">Mittenz v${esc(VERSION)}</p>`);
     $$(".seg button").forEach((b) => (b.onclick = () => {
       store.set(THEME_KEY, b.dataset.theme);
       applyTheme(true);
