@@ -145,6 +145,17 @@
     return out;
   }
 
+  // An exam has 10 questions at most, drawn at random from the topic's pool with strict priority:
+  // not-learned (gray) first, then in-progress (orange), then known (green).
+  function prioritySample(items, stFn, wf, n) {
+    const out = [];
+    for (const tier of [0, 1, 2]) {
+      if (out.length >= n) break;
+      out.push(...weightedSample(items.filter((it) => stFn(it) === tier), wf, n - out.length));
+    }
+    return out;
+  }
+
   /* ---------- answer checking ---------- */
   const norm = (s) =>
     s.normalize("NFC").toLowerCase().trim()
@@ -260,6 +271,7 @@
         btn.textContent = signup ? "Create account" : "Log in";
         btn.disabled = !valid();
         btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
+        play("wrong");
       }
     });
   }
@@ -313,7 +325,8 @@
       <div class="tc-more" id="${more}" inert><div class="tc-more-in"><div class="tc-actions"><a class="btn btn-white" href="#/${kind}/learn/${id}">Review</a><a class="btn btn-green" href="#/${kind}/exams/play/${id}">Exam</a></div></div></div></div>`;
   };
 
-  function setTopicOpen(card, open) {
+  function setTopicOpen(card, open, quiet) {
+    if (!quiet && card.classList.contains("open") !== open) play(open ? "open" : "close");
     card.classList.toggle("open", open);
     const t = $(".tc-toggle", card), more = $(".tc-more", card);
     if (t) t.setAttribute("aria-expanded", String(open));
@@ -321,13 +334,13 @@
     if (open) setTimeout(() => card.scrollIntoView({ block: "nearest", behavior: "smooth" }), 330); // keep the buttons in view
   }
   function toggleTopic(card) {
-    $$(".topic-card.open").forEach((c) => { if (c !== card) setTopicOpen(c, false); }); // a different topic closes the others
+    $$(".topic-card.open").forEach((c) => { if (c !== card) setTopicOpen(c, false, true); }); // a different topic closes the others
     setTopicOpen(card, !card.classList.contains("open"));
   }
   // One delegated listener for all topic cards (they are re-created on every render).
   document.addEventListener("click", (e) => {
     const card = e.target.closest && e.target.closest(".topic-card");
-    $$(".topic-card.open").forEach((c) => { if (c !== card) setTopicOpen(c, false); }); // clicking anywhere else closes
+    $$(".topic-card.open").forEach((c) => { if (c !== card) setTopicOpen(c, false, !!card); }); // clicking anywhere else closes (silently if another topic is being opened)
     if (card && e.target.closest(".tc-toggle")) toggleTopic(card);
   });
   document.addEventListener("keydown", (e) => {
@@ -384,10 +397,10 @@
       const st = (w) => stOf(stats[w.id]), rt = (w) => (stats[w.id] || {}).r || 0;
       // First half: words you WRITE in German. Only words you already translated once qualify (in progress first),
       // so a brand-new word is first shown in German for you to translate. Second half: you write English (new words first).
-      const germanPool = pool.filter((w) => st(w) >= 1);
-      const half1 = weightedSample(germanPool, (w) => (st(w) === 1 ? 3 : 1) / (1 + rt(w) * 0.3), Math.min(5, germanPool.length, n));
-      const rest = pool.filter((w) => !half1.includes(w));
-      const half2 = weightedSample(rest, (w) => (st(w) === 0 ? 3 : st(w) === 1 ? 1.2 : 0.4) / (1 + rt(w) * 0.3), n - half1.length);
+      const picked = prioritySample(pool, st, (w) => 1 / (1 + rt(w) * 0.3), n); // gray first, then orange, then green
+      const germanPool = picked.filter((w) => st(w) >= 1); // gray words can only be translated to English
+      const half1 = weightedSample(germanPool, (w) => (st(w) === 1 ? 3 : 1) / (1 + rt(w) * 0.3), Math.min(5, germanPool.length));
+      const half2 = picked.filter((w) => !half1.includes(w));
       const everyWord = allWords();
       // English -> German: besides the word itself, accept any other German word that also means the shown English
       // (e.g. "bye" is both "Tschüss" and "Auf Wiedersehen").
@@ -402,7 +415,7 @@
       ];
     } else {
       const pool = topicId === "all" ? allExercises() : ((D.grammar.find((t) => t.id === topicId) || { exercises: [] }).exercises);
-      qs = shuffle(weightedSample(pool, (e) => [3, 2, 0.5][gramSt(e.id)] / (1 + ((state.progress.data.grammar[e.id] || {}).r || 0) * 0.3), Math.min(10, pool.length)))
+      qs = shuffle(prioritySample(pool, (e) => gramSt(e.id), (e) => 1 / (1 + ((state.progress.data.grammar[e.id] || {}).r || 0) * 0.3), Math.min(10, pool.length)))
         .map((e) => {
           const start = /^\s*___/.test(e.text); // blank opens the sentence, so the answer starts with a capital
           return { kind: "gram", id: e.id, text: e.text, hint: e.hint, answers: e.answers, sentenceStart: start, display: start ? capFirst(e.answers[0]) : e.answers[0] };
@@ -442,6 +455,48 @@
   function preloadMascots() { // so frame swaps never flicker
     ["Normal", "Decisive", "Excited"].forEach((e) => [1, 2, 3].forEach((n) => { new Image().src = frameSrc(e, n); }));
   }
+
+  /* ---------- sound effects: small UI sounds (Kenney "Interface Sounds", CC0; see assets/sfx/License.txt) ---------- */
+  const SFX_KEY = "mittenz_sfx";
+  const sfxOn = () => store.get(SFX_KEY) !== "off";
+  const SFX = { // name: [file in assets/sfx, volume]
+    key: ["tick_004", 0.45], tap: ["select_002", 0.55], tab: ["pluck_001", 0.55], toggle: ["toggle_001", 0.6], select: ["select_005", 0.6],
+    open: ["open_001", 0.5], close: ["close_001", 0.5], back: ["back_002", 0.6],
+    right: ["confirmation_001", 0.75], wrong: ["error_008", 0.9], done: ["confirmation_004", 0.8], low: ["drop_003", 0.75], sparkle: ["select_006", 0.5],
+  };
+  let ac = null; const rawSfx = {}, bufSfx = {};
+  function decodeSfx(k, data) {
+    try { new Promise((res, rej) => ac.decodeAudioData(data.slice(0), res, rej)).then((b) => { b.name = k; bufSfx[k] = b; }).catch(() => {}); } catch {}
+  }
+  function ensureAudio() { // browsers only allow audio after a tap/keypress: create the audio engine on the first one
+    if (ac) { if (ac.state === "suspended") ac.resume().catch(() => {}); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try { ac = new AC(); } catch { ac = null; return; }
+    Object.entries(rawSfx).forEach(([k, d]) => decodeSfx(k, d));
+  }
+  function loadSfx() { // download the (tiny) files early; they are decoded on the first tap
+    Object.entries(SFX).forEach(([k, [file]]) => fetch(`assets/sfx/${file}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((d) => { if (d) { rawSfx[k] = d; if (ac) decodeSfx(k, d); } }).catch(() => {}));
+  }
+  function play(name, o = {}) {
+    const b = bufSfx[name];
+    if (!sfxOn() || !ac || !b || document.hidden) return;
+    if (ac.state === "suspended") ac.resume().catch(() => {});
+    const src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = b; src.playbackRate.value = o.rate || 1; g.gain.value = (o.vol == null ? 1 : o.vol) * SFX[name][1];
+    src.connect(g); g.connect(ac.destination); src.start(ac.currentTime + (o.delay || 0));
+  }
+  // "Perfect!": the ding climbs in a rising major chord (pitch-shifted copies of the same bell), ending in a sparkle
+  const fanfare = () => { play("right"); play("right", { rate: 1.2599, delay: 0.11 }); play("right", { rate: 1.4983, delay: 0.22 }); play("sparkle", { delay: 0.3 }); };
+  const SFX_TARGETS = [[".key", null], [".tc-toggle", null], [".speak", null], [".seg button", "toggle"], [".tab", "tab"], [".lang-card", "select"], [".back, .x", "back"], [".btn", "tap"]];
+  document.addEventListener("pointerdown", (e) => {
+    ensureAudio();
+    const t = e.target;
+    if (!t || !t.closest) return;
+    for (const [sel, name] of SFX_TARGETS) { const el = t.closest(sel); if (el) { if (name && !el.disabled) play(name); return; } }
+  }, true);
+  document.addEventListener("keydown", ensureAudio, { once: true, capture: true });
+  loadSfx();
 
   /* ---------- voice: reads German aloud with the device's built-in voice (free, no setup) ---------- */
   const SOUND_KEY = "mittenz_sound";
@@ -514,7 +569,7 @@
       body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big sentence">${esc(pre)}<span class="blank" id="blank"><input id="answer" class="answer-input blank-input" type="text" inputmode="none" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></span>${esc(post)}</div></div>
         <p class="hint">${esc(q.hint)}</p>${lessonExtras(q)}`;
     } else {
-      title = q.dir === "de-en" ? "Write this in English" : "Write this in German";
+      title = q.dir === "de-en" ? "Write this in English" : 'Write this in <span class="lang-de">German</span>';
       body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big${q.dir === "de-en" && voiceOk() ? " with-speak" : ""}"><span>${esc(q.prompt)}</span>${q.dir === "de-en" ? speakBtn(q.prompt) : ""}</div></div>
         ${q.noun && q.dir === "en-de" ? '<p class="hint">Include the article: der, die or das</p>' : ""}
         <div class="answer-box" id="box"><input id="answer" class="answer-input" type="text" inputmode="none" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></div>${lessonExtras(q)}`;
@@ -548,6 +603,7 @@
       if (!key) return;
       e.preventDefault(); // never focus anything: the system keyboard must not appear
       key.classList.add("down");
+      play("key");
       press(key.dataset.k);
       if (key.dataset.k === "⌫") {
         const rep = () => { press("⌫"); repeatTimer = setTimeout(rep, 70); };
@@ -705,6 +761,7 @@
     if (!L.typed.trim()) return;
     field.readOnly = true; field.blur(); // locked once checked
     const ok = isCorrect(q, L.typed);
+    play(ok ? "right" : "wrong");
     L.phase = "feedback";
     L.results.push({ q, ok, typed: L.typed });
     if (ok) L.correct++;
@@ -721,7 +778,7 @@
     bottom.innerHTML = `<div class="fb"><div>${heading ? `<strong>${heading}</strong>` : ""}${ok ? tip : `<div class="fb-ans">${esc(shown)}</div>`}${say ? speakBtn(say, "fb-speak") : ""}</div>
       <button class="btn ${ok ? "btn-green" : "btn-red"}" id="next" type="button">Continue</button></div>`;
     $("#next").onclick = next;
-    if (say) autoSpeak(say);
+    if (say) setTimeout(() => { if (state.lesson === L && L.qs[L.i] === q) autoSpeak(say); }, sfxOn() ? 450 : 0); // after the chime, not on top of it
     ["#blank", "#box"].forEach((s) => $(s) && $(s).classList.add(ok ? "ok" : "no"));
     $$(".caret").forEach((c) => c.remove());
     const mc = $("#mascot");
@@ -744,6 +801,7 @@
     L.phase = "done";
     flushProgress();
     const pct = Math.round((L.correct / L.qs.length) * 100);
+    if (pct === 100) fanfare(); else play(pct >= 50 ? "done" : "low");
     const mood = pct >= 80 ? "Excited3" : pct >= 50 ? "Excited2" : "Normal3";
     const title = pct === 100 ? "Perfect!" : pct >= 80 ? "Great job!" : pct >= 50 ? "Nice work!" : "Keep practicing!";
     const missed = L.results.filter((r) => !r.ok);
@@ -785,6 +843,10 @@
       <div class="seg" role="group" aria-label="Voice">${[["on", "Read aloud"], ["off", "Silent"]]
         .map(([k, l]) => `<button type="button" data-sound="${k}" aria-pressed="${(soundOn() ? "on" : "off") === k}">${l}</button>`).join("")}</div>
       <p class="note">${!synth ? "This browser can't read text aloud." : voicesLoaded && !deVoice ? "No German voice found on this device. Add one in your system settings." : `Reads German words and sentences aloud with your device's voice${deVoice ? ` (${esc(deVoice.name)})` : ""}. The speaker buttons always work.`} ${speakBtn("Hallo! Willkommen bei Mittenz.", "sm")}</p>
+      <p class="section-label">Sound effects</p>
+      <div class="seg" role="group" aria-label="Sound effects">${[["on", "On"], ["off", "Off"]]
+        .map(([k, l]) => `<button type="button" data-fx="${k}" aria-pressed="${(sfxOn() ? "on" : "off") === k}">${l}</button>`).join("")}</div>
+      <p class="note">Little sounds for answers, buttons and finishing a lesson. Sounds by Kenney (CC0).</p>
       <button class="btn btn-white" id="logout" type="button" style="color:var(--red)">Log out</button>
       <p class="app-ver" style="margin-top:22px">Mittenz v${esc(VERSION)}</p>`);
     $$(".seg button[data-theme]").forEach((b) => (b.onclick = () => {
@@ -796,6 +858,11 @@
       store.set(SOUND_KEY, b.dataset.sound);
       $$(".seg button[data-sound]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       if (b.dataset.sound === "on") speak("Hallo!");
+    }));
+    $$(".seg button[data-fx]").forEach((b) => (b.onclick = () => {
+      store.set(SFX_KEY, b.dataset.fx);
+      $$(".seg button[data-fx]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      if (b.dataset.fx === "on") play("right");
     }));
     $("#logout").onclick = async () => {
       try { await api("/auth/logout", { method: "POST" }); } catch {}

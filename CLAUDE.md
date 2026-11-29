@@ -28,6 +28,10 @@ Duolingo-style language-learning app, served via GitHub Pages from `main`.
 - Motion: soft ease-out animations (see the Motion section at the end of `styles.css`). Use opacity/transform, fill-mode `backwards` (so :active press states still work), and keep everything off under `prefers-reduced-motion`.
 - Appearance (Profile): System / Light / Dark, saved on the device.
 - Learning status per word/sentence: gray = not learned, orange ~ = in progress, green = known. Translating a German word to English correctly = in progress; WRITING it in German correctly = known. A brand-new word is only ever shown in German first. Sentences (always written): 1st right = in progress, 2nd right = known. A miss on a GREEN item sends it back to orange; orange/gray stay. The topic bars show green (known) + orange (in progress) with the known count inside. Old saves (`last === true`, no `st`) count as in progress.
+- Exam size/selection: an exam has 10 questions MAX, drawn at random from the topic's pool (topics will grow beyond 10 words) with strict priority gray (not learned) > orange (in progress) > green (known) (`prioritySample` in `app.js`; right answers make an item less likely within its tier). Same for grammar. Green words are asked randomly in either direction.
+- Exam title: the word "German" is blue (`.lang-de`), "English" stays the normal text color.
+- Progress bars (`.pbar`) never animate by themselves; they arrive with their parent card's fade-up.
+- Sound effects: Web Audio engine in `app.js` (`SFX`, `play`, `fanfare`, global pointerdown mapping), 13 CC0 MP3s from Kenney "Interface Sounds" in `assets/sfx/` (license in `assets/sfx/License.txt`). Profile > Sound effects On/Off (`mittenz_sfx`). The German voice starts 450 ms after the right/wrong chime.
 - Word exam: 10 words; the FIRST 5 you WRITE in German (English prompt, German keyboard), the NEXT 5 you write in English (German prompt). Correct = green/known, wrong = gray. Right answers make a word appear less often.
 - No AI features (decided: too costly).
 

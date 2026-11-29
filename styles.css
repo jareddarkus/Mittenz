@@ -196,6 +196,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 .progress .fill::after { content: ""; position: absolute; left: 8px; right: 8px; top: 4px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.35); }
 .lesson-body { flex: 1; overflow-y: auto; padding: 14px 20px; }
 .lesson-title { font-size: 25px; font-weight: 900; color: var(--strong); margin-bottom: 18px; }
+.lesson-title .lang-de { color: var(--blue); }
 .hint { color: var(--muted); font-size: 15px; margin: 12px 4px 0; }
 .sentence { font-size: 23px; }
 .blank { display: inline-block; min-width: 72px; margin: 0 4px; padding: 0 6px; border-bottom: 3px solid var(--line); text-align: center; color: var(--blue-t); }
@@ -490,7 +491,7 @@ html.theme-anim, html.theme-anim * { transition: background-color 0.3s ease, col
 .tc-actions .btn { flex: 1; }
 .pbar { --pbar-text: #7a7a7a; position: relative; height: 28px; border-radius: 99px; background: var(--line); overflow: hidden; }
 :root[data-theme="dark"] .pbar { --pbar-text: #a9bac2; }
-.pbar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--green); border-radius: 99px; transform-origin: left center; transition: width 0.6s var(--ease); }
+.pbar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--green); border-radius: 99px; }
 .pbar .lbl {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   font-size: 14px; font-weight: 800; letter-spacing: 0.3px; color: transparent;
@@ -498,7 +499,7 @@ html.theme-anim, html.theme-anim * { transition: background-color 0.3s ease, col
 }
 .g-h { margin: 30px 0 4px; font-size: 24px; font-weight: 900; color: var(--strong); }
 .summary .pbar { margin-bottom: 4px; }
-@media (prefers-reduced-motion: no-preference) { .pbar .fill { animation: grow 0.9s var(--ease) 0.2s backwards; } }
+/* The progress bars do not animate on their own: they come in with their parent box (the card fades up). */
 
 html { scroll-padding-bottom: calc(var(--tab-h) + 28px); }
 @media (min-width: 880px) { html { scroll-padding-bottom: 32px; } }
