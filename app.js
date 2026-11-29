@@ -37,6 +37,7 @@
     backspace: '<svg viewBox="0 0 24 24"><path class="shape" d="M8.2 5.5h12.3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H8.2L3 12z"/><path class="cross" d="M10.5 9.5l5 5M15.5 9.5l-5 5"/></svg>',
     shift: '<svg viewBox="0 0 24 24"><path d="M12 4.5l7.5 8.5h-4.5v6h-6v-6H4.5z"/></svg>',
     tilde: '<svg viewBox="0 0 24 24"><path d="M4.5 13.5c2.2-4.5 4.4-4.5 7.5-1.5s5.3 3 7.5-1.5"/></svg>',
+    people: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c0-3.6 3-5.5 6.5-5.5s6.5 1.9 6.5 5.5"/><path d="M16 5.3a3.4 3.4 0 0 1 0 6.4M18 14.8c2.2.6 3.5 2.3 3.5 5.2"/></svg>',
     speaker: '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.8a7.6 7.6 0 0 1 0 10.4"/></svg>',
   };
   const mascot = (name, size = "md", extra = "", id = "") =>
@@ -168,6 +169,14 @@
     return !!t && q.answers.some((a) => f(a) === t);
   };
 
+  /* ---------- social (social.js): profile, friends, groups, feed ---------- */
+  let Social = null;
+  const social = () => Social || (Social = window.MITTENZ_SOCIAL({
+    state, api, esc, $, $$, I, mascot, tabScreen, head, go, D, store,
+    pbar: (c) => pbar(c), counts: (t) => counts(t), gramCounts: (t) => gramCounts(t),
+  }));
+  let badgeAt = 0;
+
   /* ---------- router ---------- */
   function go(path, replace) {
     const h = "#/" + path;
@@ -193,17 +202,20 @@
         if (b === "learn" && c) return a === "words" ? wordsTopic(c) : grammarTopic(c);
         if (b === "exams" && c === "play" && d) return startQuiz(a, d);
         return go(a, true); // old links (#/words/learn, #/words/exams) land on the topics
+      case "social": return social().route([b, c].filter(Boolean));
       case "profile": return profileScreen();
       case "language": return languageScreen();
     }
     go("words", true);
   }
+  // keep the little red dot on the Social tab fresh (friend requests, mentions), at most every 20 s
+  window.addEventListener("hashchange", () => { if (state.user && Date.now() - badgeAt > 20000) { badgeAt = Date.now(); social().refreshBadge(); } });
 
   const render = (html) => { app.classList.remove("with-side"); app.innerHTML = html; };
   // One nav element: a bottom bar on phones, a left sidebar (with logo + labels) on wide screens.
   const tabbar = (active) =>
-    `<nav class="tabbar"><div class="side-brand"><a class="side-logo" href="#/words" aria-label="Mittenz">mittenz</a><span class="side-ver">v${esc(VERSION)}</span></div>${[["words", "Words", I.words], ["grammar", "Grammar", I.pencil], ["profile", "Profile", I.user]]
-      .map(([k, label, icon]) => `<a class="tab ${active === k ? "active" : ""}" data-tab="${k}" href="#/${k}" aria-label="${label}">${icon}<span class="tab-label">${label}</span></a>`).join("")}</nav>`;
+    `<nav class="tabbar"><div class="side-brand"><a class="side-logo" href="#/words" aria-label="Mittenz">mittenz</a><span class="side-ver">v${esc(VERSION)}</span></div>${[["words", "Words", I.words], ["grammar", "Grammar", I.pencil], ["social", "Social", I.people], ["profile", "Profile", I.user]]
+      .map(([k, label, icon]) => { const n = k === "social" ? social().badgeCount() : 0; return `<a class="tab ${active === k ? "active" : ""}" data-tab="${k}" href="#/${k}" aria-label="${label}">${icon}<span class="tab-label">${label}</span>${n ? `<span class="badge">${n > 9 ? "9+" : n}</span>` : ""}</a>`; }).join("")}</nav>`;
   const head = (title, back, eyebrow) => `<div class="page-head">${back ? `<a class="back" href="${back}" aria-label="Back">${I.back}</a>` : ""}<div class="page-titles">${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ""}<h1>${esc(title)}</h1></div></div>`;
   // The nav (sidebar / bottom bar) is never rebuilt or moved between tab screens: only the content area is swapped,
   // so the nav doesn't flicker or replay its entrance animation, and the highlight can glide.
@@ -263,7 +275,7 @@
       try {
         const res = await api(signup ? "/auth/signup" : "/auth/login", { method: "POST", body: { email: email.value.trim(), password: pass.value } });
         state.token = res.token; store.set("mittenz_token", res.token);
-        state.user = res.user;
+        state.user = (await api("/me")).user; // includes the username + picture
         state.progress = normProgress((await api("/progress")).progress);
         go(state.progress.data.language ? "words" : "language", true);
       } catch (ex) {
@@ -326,7 +338,6 @@
   };
 
   function setTopicOpen(card, open, quiet) {
-    if (!quiet && card.classList.contains("open") !== open) play(open ? "open" : "close");
     card.classList.toggle("open", open);
     const t = $(".tc-toggle", card), more = $(".tc-more", card);
     if (t) t.setAttribute("aria-expanded", String(open));
@@ -389,18 +400,18 @@
   }
 
   /* ---------- quiz engine ---------- */
+  const fullTopics = (kind) => new Set((kind === "words" ? D.vocab : D.grammar)
+    .filter((t) => (kind === "words" ? counts(t).known === t.words.length : gramCounts(t).known === t.exercises.length)).map((t) => t.id));
   function startQuiz(kind, topicId) {
     let qs = [];
     if (kind === "words") {
       const pool = topicId === "all" ? allWords() : (D.vocab.find((t) => t.id === topicId) || { words: [] }).words;
       const stats = state.progress.data.words, n = Math.min(10, pool.length);
       const st = (w) => stOf(stats[w.id]), rt = (w) => (stats[w.id] || {}).r || 0;
-      // First half: words you WRITE in German. Only words you already translated once qualify (in progress first),
-      // so a brand-new word is first shown in German for you to translate. Second half: you write English (new words first).
+      // The direction depends on the word's state: gray (new) = shown in German, you translate to English; orange =
+      // shown in English, you WRITE the German; green = either way, 50/50. Questions come in a random order.
       const picked = prioritySample(pool, st, (w) => 1 / (1 + rt(w) * 0.3), n); // gray first, then orange, then green
-      const germanPool = picked.filter((w) => st(w) >= 1); // gray words can only be translated to English
-      const half1 = weightedSample(germanPool, (w) => (st(w) === 1 ? 3 : 1) / (1 + rt(w) * 0.3), Math.min(5, germanPool.length));
-      const half2 = picked.filter((w) => !half1.includes(w));
+      const writesGerman = (w) => (st(w) === 0 ? false : st(w) === 1 ? true : Math.random() < 0.5);
       const everyWord = allWords();
       // English -> German: besides the word itself, accept any other German word that also means the shown English
       // (e.g. "bye" is both "Tschüss" and "Auf Wiedersehen").
@@ -409,10 +420,9 @@
         const same = everyWord.filter((o) => o.id !== w.id && o.en.some((e) => stripEn(e) === key));
         return [w.de, ...w.alt, ...same.flatMap((o) => [o.de, ...o.alt])];
       };
-      qs = [
-        ...shuffle(half1).map((w) => ({ kind: "word", id: w.id, dir: "en-de", prompt: w.en[0], answers: germanFor(w), display: w.de, noun: w.noun })),
-        ...shuffle(half2).map((w) => ({ kind: "word", id: w.id, dir: "de-en", prompt: w.de, answers: w.en, display: w.en[0], noun: w.noun })),
-      ];
+      qs = shuffle(picked).map((w) => writesGerman(w)
+        ? { kind: "word", id: w.id, dir: "en-de", prompt: w.en[0], answers: germanFor(w), display: w.de, noun: w.noun }
+        : { kind: "word", id: w.id, dir: "de-en", prompt: w.de, answers: w.en, display: w.en[0], noun: w.noun });
     } else {
       const pool = topicId === "all" ? allExercises() : ((D.grammar.find((t) => t.id === topicId) || { exercises: [] }).exercises);
       qs = shuffle(prioritySample(pool, (e) => gramSt(e.id), (e) => 1 / (1 + ((state.progress.data.grammar[e.id] || {}).r || 0) * 0.3), Math.min(10, pool.length)))
@@ -422,7 +432,7 @@
         });
     }
     if (!qs.length) return go(kind, true);
-    state.lesson = { kind, topicId, qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: "#/" + kind };
+    state.lesson = { doneBefore: fullTopics(kind), kind, topicId, qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: "#/" + kind };
     window.addEventListener("keydown", onKey);
     renderQuestion();
   }
@@ -430,7 +440,7 @@
   function cleanupLesson() {
     window.removeEventListener("keydown", onKey);
     clearTimeout(repeatTimer);
-    clearTimeout(talkTimer);
+    clearTimeout(talkTimer); clearInterval(talkLoop); clearTimeout(talkSafety);
     if (synth) { try { synth.cancel(); } catch {} } // stop talking when you leave the exam
     state.lesson = null;
   }
@@ -441,8 +451,19 @@
   const TALK_FRAMES = [2, 3, 2, 3], TALK_FRAME_MS = 125; // 4 frames x 125ms = 0.5s
   const prefersReducedMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const frameSrc = (emotion, n) => `assets/mascot/${emotion}${n}.svg`;
+  let talkLoop = null, talkSafety = null, talkEmotion = "Normal";
+  const mascotFrame = (emotion, n) => { const el = $("#mascot"); if (el) el.src = frameSrc(emotion, n); };
+  function talkStart(emotion) { // mouth flaps (frames 2 and 3) for as long as the voice speaks
+    clearTimeout(talkTimer); clearInterval(talkLoop); clearTimeout(talkSafety);
+    talkEmotion = emotion;
+    if (prefersReducedMotion()) return;
+    let i = 0; mascotFrame(emotion, 2);
+    talkLoop = setInterval(() => mascotFrame(emotion, [3, 2][i++ % 2]), TALK_FRAME_MS);
+    talkSafety = setTimeout(talkStop, 20000); // in case a browser never reports the end
+  }
+  function talkStop() { clearInterval(talkLoop); clearTimeout(talkSafety); talkLoop = null; mascotFrame(talkEmotion, 1); }
   function talk(emotion, delay = 0) {
-    clearTimeout(talkTimer);
+    clearTimeout(talkTimer); clearInterval(talkLoop); clearTimeout(talkSafety);
     const set = (n) => { const el = $("#mascot"); if (el) el.src = frameSrc(emotion, n); };
     if (prefersReducedMotion()) { set(1); return; }
     let i = 0;
@@ -456,47 +477,49 @@
     ["Normal", "Decisive", "Excited"].forEach((e) => [1, 2, 3].forEach((n) => { new Image().src = frameSrc(e, n); }));
   }
 
-  /* ---------- sound effects: small UI sounds (Kenney "Interface Sounds", CC0; see assets/sfx/License.txt) ---------- */
+  /* ---------- sound effects: synthesized in the browser (Web Audio oscillators, no audio files) ----------
+     Only five soft sounds: open (Review / Exam), right, wrong, result (most right), result (not enough). */
   const SFX_KEY = "mittenz_sfx";
   const sfxOn = () => store.get(SFX_KEY) !== "off";
-  const SFX = { // name: [file in assets/sfx, volume]
-    key: ["tick_004", 0.45], tap: ["select_002", 0.55], tab: ["pluck_001", 0.55], toggle: ["toggle_001", 0.6], select: ["select_005", 0.6],
-    open: ["open_001", 0.5], close: ["close_001", 0.5], back: ["back_002", 0.6],
-    right: ["confirmation_001", 0.75], wrong: ["error_008", 0.9], done: ["confirmation_004", 0.8], low: ["drop_003", 0.75], sparkle: ["select_006", 0.5],
-  };
-  let ac = null; const rawSfx = {}, bufSfx = {};
-  function decodeSfx(k, data) {
-    try { new Promise((res, rej) => ac.decodeAudioData(data.slice(0), res, rej)).then((b) => { b.name = k; bufSfx[k] = b; }).catch(() => {}); } catch {}
-  }
-  function ensureAudio() { // browsers only allow audio after a tap/keypress: create the audio engine on the first one
+  let ac = null, master = null;
+  function ensureAudio() { // browsers only allow audio after a tap/keypress: the engine is created on the first one
     if (ac) { if (ac.state === "suspended") ac.resume().catch(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    try { ac = new AC(); } catch { ac = null; return; }
-    Object.entries(rawSfx).forEach(([k, d]) => decodeSfx(k, d));
+    try {
+      ac = new AC();
+      const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600; // takes the harshness off
+      master = ac.createGain(); master.gain.value = 0.55;
+      master.connect(lp); lp.connect(ac.destination);
+    } catch { ac = null; }
   }
-  function loadSfx() { // download the (tiny) files early; they are decoded on the first tap
-    Object.entries(SFX).forEach(([k, [file]]) => fetch(`assets/sfx/${file}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((d) => { if (d) { rawSfx[k] = d; if (ac) decodeSfx(k, d); } }).catch(() => {}));
+  // One soft note: sine (or triangle) with a quick fade-in and a smooth fade-out, so it never clicks or distorts.
+  function note(freq, at, dur, vol = 0.2, type = "sine", glideTo) {
+    const t = ac.currentTime + 0.02 + at, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t + dur * 0.8);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
   }
-  function play(name, o = {}) {
-    const b = bufSfx[name];
-    if (!sfxOn() || !ac || !b || document.hidden) return;
+  const SFX = {
+    open: () => { note(440, 0, 0.12, 0.16, "sine", 660); },                                          // soft rising "pop"
+    right: () => { note(784, 0, 0.16, 0.2); note(1175, 0.09, 0.28, 0.18); },                         // two bright notes going up
+    wrong: () => { note(247, 0, 0.2, 0.2, "triangle", 208); note(185, 0.13, 0.32, 0.2, "triangle", 156); }, // two low notes going down
+    win: () => { [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.1, i === 3 ? 0.5 : 0.2, 0.17)); note(1319, 0.3, 0.5, 0.08); }, // happy arpeggio
+    low: () => { [440, 392, 330].forEach((f, i) => note(f, i * 0.16, i === 2 ? 0.45 : 0.24, 0.16, "triangle")); }, // gentle, not a failure buzz
+  };
+  function play(name) {
+    if (!sfxOn() || !ac || document.hidden || !SFX[name]) return;
     if (ac.state === "suspended") ac.resume().catch(() => {});
-    const src = ac.createBufferSource(), g = ac.createGain();
-    src.buffer = b; src.playbackRate.value = o.rate || 1; g.gain.value = (o.vol == null ? 1 : o.vol) * SFX[name][1];
-    src.connect(g); g.connect(ac.destination); src.start(ac.currentTime + (o.delay || 0));
+    try { SFX[name](); } catch {}
   }
-  // "Perfect!": the ding climbs in a rising major chord (pitch-shifted copies of the same bell), ending in a sparkle
-  const fanfare = () => { play("right"); play("right", { rate: 1.2599, delay: 0.11 }); play("right", { rate: 1.4983, delay: 0.22 }); play("sparkle", { delay: 0.3 }); };
-  const SFX_TARGETS = [[".key", null], [".tc-toggle", null], [".speak", null], [".seg button", "toggle"], [".tab", "tab"], [".lang-card", "select"], [".back, .x", "back"], [".btn", "tap"]];
+  // Clicking Review or Exam (topic buttons, "Exam: all topics", "Take the exam") plays the "open" sound.
   document.addEventListener("pointerdown", (e) => {
     ensureAudio();
     const t = e.target;
-    if (!t || !t.closest) return;
-    for (const [sel, name] of SFX_TARGETS) { const el = t.closest(sel); if (el) { if (name && !el.disabled) play(name); return; } }
+    if (t && t.closest && t.closest(".tc-more a, .all-box .btn, .practice")) play("open");
   }, true);
   document.addEventListener("keydown", ensureAudio, { once: true, capture: true });
-  loadSfx();
 
   /* ---------- voice: reads German aloud with the device's built-in voice (free, no setup) ---------- */
   const SOUND_KEY = "mittenz_sound";
@@ -512,18 +535,36 @@
   }
   if (synth) { pickVoice(); if (synth.addEventListener) synth.addEventListener("voiceschanged", pickVoice); else synth.onvoiceschanged = pickVoice; }
   const voiceOk = () => !!synth && (!voicesLoaded || !!deVoice); // voices not loaded yet = assume there is one
-  function speak(text) {
+  // With an emotion (inside an exam) the cat talks exactly while the voice speaks: its mouth starts moving when the
+  // sound starts (onstart) and stops when it ends (onend), so the animation and the audio stay together.
+  let speechId = 0;
+  function speak(text, emotion) {
     if (!synth || !text) return;
     try {
       synth.cancel();
-      const u = new SpeechSynthesisUtterance(text);
+      const u = new SpeechSynthesisUtterance(text), id = ++speechId;
       u.lang = "de-DE"; if (deVoice) u.voice = deVoice; u.rate = 0.92;
+      if (emotion) {
+        let started = false;
+        u.onstart = () => { started = true; if (id === speechId) talkStart(emotion); };
+        u.onend = u.onerror = () => { if (id === speechId) talkStop(); };
+        // only if the voice never reports that it started (1.5 s), fall back to the short animation; a slow voice start must not make the cat talk early
+        setTimeout(() => { if (id === speechId && !started) talk(emotion); }, 1500);
+      }
       synth.speak(u);
     } catch {}
   }
-  const autoSpeak = (text) => { if (soundOn() && voiceOk()) speak(text); };
+  const autoSpeak = (text, emotion) => { if (soundOn() && voiceOk()) speak(text, emotion); };
+  const willSpeak = (text) => !!text && soundOn() && voiceOk();
   const speakBtn = (text, cls = "") => voiceOk() ? `<button class="speak ${cls}" type="button" data-say="${esc(text)}" aria-label="Listen">${I.speaker}</button>` : "";
-  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest(".speak"); if (b) speak(b.dataset.say); });
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest(".speak");
+    if (!b) return;
+    const L = state.lesson; // in an exam the cat talks along, with the emotion it currently has
+    let emotion;
+    if (L && $("#mascot")) { const last = L.results[L.results.length - 1]; emotion = L.phase === "feedback" && last ? (last.ok ? "Excited" : "Decisive") : "Normal"; }
+    speak(b.dataset.say, emotion);
+  });
 
   // Two keyboards: QWERTZ with ä ö ü ß when typing German, QWERTY when typing English. ⇧ = shift (one capital letter).
   const KEYBOARDS = {
@@ -579,8 +620,10 @@
       <main class="lesson-body"><h2 class="lesson-title">${title}</h2>${body}</main>
       <footer class="lesson-bottom" id="bottom"><button class="btn btn-green" id="check" type="button" disabled>Check</button>${keyboardHTML(q.kind === "word" && q.dir === "de-en" ? "en" : "de")}</footer></div>`);
     L.shift = false;
-    talk("Normal", 150); // the cat "says" the question
-    if (q.kind === "word" && q.dir === "de-en") setTimeout(() => { if (state.lesson === L && L.qs[L.i] === q) autoSpeak(q.prompt); }, 250); // German prompt is read aloud
+    speechId++; if (synth) { try { synth.cancel(); } catch {} } // a new question: stop reading the last one
+    const reads = q.kind === "word" && q.dir === "de-en" && willSpeak(q.prompt);
+    if (reads) setTimeout(() => { if (state.lesson === L && L.qs[L.i] === q) autoSpeak(q.prompt, "Normal"); }, 250); // German prompt is read aloud, the cat talks with it
+    else talk("Normal", 150); // otherwise the cat "says" the question with a short animation
     if (prevPct !== pct) requestAnimationFrame(() => requestAnimationFrame(() => { const f = $(".progress .fill"); if (f) f.style.width = pct + "%"; }));
     $("#quit").onclick = confirmQuit;
     $("#check").onclick = check;
@@ -603,7 +646,6 @@
       if (!key) return;
       e.preventDefault(); // never focus anything: the system keyboard must not appear
       key.classList.add("down");
-      play("key");
       press(key.dataset.k);
       if (key.dataset.k === "⌫") {
         const rep = () => { press("⌫"); repeatTimer = setTimeout(rep, 70); };
@@ -632,8 +674,8 @@
     inp.setRangeText("", s0, e0, "end"); fireInput(inp);
   }
   function fitBlank(inp) { // the blank inside a sentence grows with what you type
-    const cs = getComputedStyle(inp), ctx = fitBlank.ctx || (fitBlank.ctx = document.createElement("canvas").getContext("2d"));
-    ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const ctx = fitBlank.ctx || (fitBlank.ctx = document.createElement("canvas").getContext("2d"));
+    if (fitBlank.el !== inp) { const cs = getComputedStyle(inp); fitBlank.el = inp; ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; } // read the style once per field, not per key
     inp.style.width = Math.max(84, Math.ceil(ctx.measureText(inp.value).width) + 32) + "px";
   }
   function syncAnswer() { // keeps the lesson in step with the field and wakes up the Check button
@@ -778,11 +820,12 @@
     bottom.innerHTML = `<div class="fb"><div>${heading ? `<strong>${heading}</strong>` : ""}${ok ? tip : `<div class="fb-ans">${esc(shown)}</div>`}${say ? speakBtn(say, "fb-speak") : ""}</div>
       <button class="btn ${ok ? "btn-green" : "btn-red"}" id="next" type="button">Continue</button></div>`;
     $("#next").onclick = next;
-    if (say) setTimeout(() => { if (state.lesson === L && L.qs[L.i] === q) autoSpeak(say); }, sfxOn() ? 450 : 0); // after the chime, not on top of it
+    const emo = ok ? "Excited" : "Decisive", reads = willSpeak(say);
+    if (reads) setTimeout(() => { if (state.lesson === L && L.qs[L.i] === q) autoSpeak(say, emo); }, 0); // starts right away; the soft chime plays underneath
     ["#blank", "#box"].forEach((s) => $(s) && $(s).classList.add(ok ? "ok" : "no"));
     $$(".caret").forEach((c) => c.remove());
     const mc = $("#mascot");
-    talk(ok ? "Excited" : "Decisive"); // reacts out loud, then settles on the closed-mouth frame
+    if (!reads) talk(emo); // no voice: a short animation; with the voice the cat talks along with it
     mc.classList.remove("jump", "shake"); void mc.offsetWidth;
     mc.classList.add(ok ? "jump" : "shake"); // hops when you're right, shakes its head when not
   }
@@ -801,16 +844,22 @@
     L.phase = "done";
     flushProgress();
     const pct = Math.round((L.correct / L.qs.length) * 100);
-    if (pct === 100) fanfare(); else play(pct >= 50 ? "done" : "low");
+    play(pct >= 60 ? "win" : "low");
     const mood = pct >= 80 ? "Excited3" : pct >= 50 ? "Excited2" : "Normal3";
     const title = pct === 100 ? "Perfect!" : pct >= 80 ? "Great job!" : pct >= 50 ? "Nice work!" : "Keep practicing!";
     const missed = L.results.filter((r) => !r.ok);
+    const newly = (L.kind === "words" ? D.vocab : D.grammar).filter((t) => fullTopics(L.kind).has(t.id) && !L.doneBefore.has(t.id)); // topics you just completed
     render(`<div class="screen results">
       ${mascot(mood, "lg", "bob")}<h1>${title}</h1>
       <div class="stats"><div class="stat g"><div class="k">Correct</div><div class="v">${L.correct}/${L.qs.length}</div></div><div class="stat b"><div class="k">Accuracy</div><div class="v">${pct}%</div></div></div>
+      ${newly.map((t) => `<div class="ach done-ach"><span class="ach-ico">${esc(t.icon || "🏆")}</span><div><b>Topic complete!</b><span>${esc(t.name)}</span></div><button class="btn btn-blue sm" type="button" data-share="${esc(t.id)}">Share</button></div>`).join("")}
       ${missed.length ? `<div class="review"><p class="section-label">To review</p><ul>${missed.map((r) => `<li>${esc(r.q.kind === "gram" ? r.q.text.replace("___", r.q.display) : (r.q.dir === "de-en" ? r.q.prompt + " = " + r.q.display : r.q.prompt + " = " + r.q.display))}<small>You wrote: ${esc(r.typed)}</small></li>`).join("")}</ul></div>` : ""}
       <div style="height:${missed.length ? 170 : 96}px"></div>
       <div class="bottom-bar"><div class="bar-actions">${missed.length ? '<button class="btn btn-white" id="retake" type="button">Retake</button>' : ""}<a class="btn btn-green" href="${L.back}">Continue</a></div></div></div>`);
+    $$("[data-share]").forEach((b) => (b.onclick = async () => {
+      const t = newly.find((x) => x.id === b.dataset.share); b.disabled = true; b.textContent = "...";
+      try { await social().shareAchievement(L.kind, t); b.textContent = "Shared ✓"; } catch { b.disabled = false; b.textContent = "Try again"; }
+    }));
     // Not perfect? Offer to take the same exam again (a fresh draw, which favors the words/sentences you missed).
     const rt = $("#retake");
     if (rt) rt.onclick = () => { window.scrollTo(0, 0); startQuiz(L.kind, L.topicId); };
@@ -833,7 +882,7 @@
   function profileScreen() {
     const lang = D.languages.find((l) => l.code === state.progress.data.language);
     tabScreen("profile", `${head("Profile")}
-      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin:6px 0 26px">${mascot("Normal2", "lg", "bob")}<h3 style="font-size:20px;color:var(--strong);max-width:100%;text-align:center;overflow-wrap:anywhere">${esc(state.user.email)}</h3></div>
+      ${social().profileHeader()}
       <div class="card" style="box-shadow:0 4px 0 var(--line)"><div class="ico">${lang ? lang.flag : "🌍"}</div><div class="card-t"><h3>Learning ${lang ? esc(lang.name) : ""}</h3><p>${lang ? esc(lang.native) : ""}</p></div></div>
       <p class="section-label">Appearance</p>
       <div class="seg" role="group" aria-label="Appearance">${[["system", "System"], ["light", "Light"], ["dark", "Dark"]]
@@ -846,9 +895,10 @@
       <p class="section-label">Sound effects</p>
       <div class="seg" role="group" aria-label="Sound effects">${[["on", "On"], ["off", "Off"]]
         .map(([k, l]) => `<button type="button" data-fx="${k}" aria-pressed="${(sfxOn() ? "on" : "off") === k}">${l}</button>`).join("")}</div>
-      <p class="note">Little sounds for answers, buttons and finishing a lesson. Sounds by Kenney (CC0).</p>
+      <p class="note">Short sounds when you open a review or exam, answer right or wrong, and finish a lesson.</p>
       <button class="btn btn-white" id="logout" type="button" style="color:var(--red)">Log out</button>
       <p class="app-ver" style="margin-top:22px">Mittenz v${esc(VERSION)}</p>`);
+    social().bindProfile();
     $$(".seg button[data-theme]").forEach((b) => (b.onclick = () => {
       store.set(THEME_KEY, b.dataset.theme);
       applyTheme(true);
@@ -873,10 +923,10 @@
   }
 
   /* ---------- app-like behaviour ---------- */
-  document.addEventListener("contextmenu", (e) => { if (!e.target.closest("input")) e.preventDefault(); });
+  document.addEventListener("contextmenu", (e) => { if (!e.target.closest("input, textarea")) e.preventDefault(); });
   ["gesturestart", "gesturechange"].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault()));
   document.addEventListener("dragstart", (e) => e.preventDefault());
-  document.addEventListener("selectstart", (e) => { if (!e.target.closest || !e.target.closest("input")) e.preventDefault(); });
+  document.addEventListener("selectstart", (e) => { if (!e.target.closest || !e.target.closest("input, textarea")) e.preventDefault(); });
 
   window.addEventListener("hashchange", route);
   preloadMascots();

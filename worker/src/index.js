@@ -1,3 +1,5 @@
+import { social, ensureProfile } from "./social.js";
+
 // Mittenz API: email/password auth + per-user progress, on Cloudflare Workers + D1.
 
 const SESSION_TTL = 60 * 60 * 24 * 30; // 30 days (seconds)
@@ -149,7 +151,11 @@ export default {
       const user = await authUser(request, env);
       if (!user) return json(request, { error: "Unauthorized" }, 401);
 
-      if (pathname === "/me" && request.method === "GET") return json(request, { user });
+      if (pathname === "/me" && request.method === "GET") {
+        const profile = await ensureProfile(env, user);
+        const fc = await env.DB.prepare("SELECT COUNT(*) AS n FROM friends WHERE user_id = ?").bind(user.id).first();
+        return json(request, { user: { ...user, username: profile.username, avatar: profile.avatar, friendCount: fc.n } });
+      }
 
       if (pathname === "/progress" && request.method === "GET") {
         const row = await env.DB.prepare("SELECT xp, streak, last_active, data, updated_at FROM progress WHERE user_id = ?")
@@ -182,6 +188,10 @@ export default {
         );
         return json(request, { ok: true, progress });
       }
+
+      await ensureProfile(env, user);
+      const res = await social({ request, env, user, pathname, url: new URL(request.url), json, readJson });
+      if (res) return res;
 
       return json(request, { error: "Not found" }, 404);
     } catch (e) {
