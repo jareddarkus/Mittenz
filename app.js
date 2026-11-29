@@ -478,13 +478,13 @@
   const frameSrc = (emotion, n) => `assets/mascot/${emotion}${n}.svg`;
   let talkLoop = null, talkSafety = null, talkEmotion = "Normal";
   const mascotFrame = (emotion, n) => { const el = $("#mascot"); if (el) el.src = frameSrc(emotion, n); };
-  function talkStart(emotion) { // mouth flaps (frames 2 and 3) for as long as the voice speaks
+  function talkStart(emotion, maxMs = 8000) { // mouth flaps (frames 2 and 3) for as long as the voice speaks (never longer than maxMs)
     clearTimeout(talkTimer); clearInterval(talkLoop); clearTimeout(talkSafety);
     talkEmotion = emotion;
     if (prefersReducedMotion()) return;
     let i = 0; mascotFrame(emotion, 2);
     talkLoop = setInterval(() => mascotFrame(emotion, [3, 2][i++ % 2]), TALK_FRAME_MS);
-    talkSafety = setTimeout(talkStop, 20000); // in case a browser never reports the end
+    talkSafety = setTimeout(talkStop, maxMs); // in case a browser never reports the end
   }
   function talkStop() { clearInterval(talkLoop); clearTimeout(talkSafety); talkLoop = null; mascotFrame(talkEmotion, 1); }
   function talk(emotion, delay = 0) {
@@ -584,6 +584,7 @@
   const prefetchClips = (texts) => texts.forEach((t) => { getClip(t); });
   let curClip = null;
   function stopSpeech() {
+    clearInterval(talkLoop); clearTimeout(talkSafety); talkLoop = null; // the cat stops talking the moment the sound is stopped
     if (synth) { try { synth.cancel(); } catch {} }
     if (curClip) { try { curClip.onended = null; curClip.stop(); } catch {} curClip = null; }
   }
@@ -594,13 +595,14 @@
     const buf = await getClip(text);
     if (!buf) return false;
     if (id !== speechId) return true; // a newer sound replaced this one while it loaded
-    if (ac.state === "suspended") { try { await ac.resume(); } catch {} }
+    if (ac.state !== "running") { try { await ac.resume(); } catch {} }
     if (id !== speechId) return true;
+    if (ac.state !== "running") return false; // the phone did not unlock audio: use the device voice instead (and do not animate a silent cat)
     const src = ac.createBufferSource();
     src.buffer = buf; src.connect(ac.destination);
     src.onended = () => { if (curClip === src) curClip = null; if (id === speechId && emotion) talkStop(); };
     curClip = src; src.start();
-    if (emotion) talkStart(emotion);
+    if (emotion) talkStart(emotion, buf.duration * 1000 + 300); // talks for exactly as long as the recording
     return true;
   }
   function speakSynth(text, emotion, id) {
@@ -610,7 +612,7 @@
       u.lang = "de-DE"; if (deVoice) u.voice = deVoice; u.rate = 0.92;
       if (emotion) {
         let started = false;
-        u.onstart = () => { started = true; if (id === speechId) talkStart(emotion); };
+        u.onstart = () => { started = true; if (id === speechId) talkStart(emotion, Math.min(10000, 1500 + text.length * 120)); };
         u.onend = u.onerror = () => { if (id === speechId) talkStop(); };
         // only if the voice never reports that it started (1.5 s), fall back to the short animation; a slow voice start must not make the cat talk early
         setTimeout(() => { if (id === speechId && !started) talk(emotion); }, 1500);
