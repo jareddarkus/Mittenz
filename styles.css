@@ -498,3 +498,30 @@ html.theme-anim, html.theme-anim * { transition: background-color 0.3s ease, col
 
 html { scroll-padding-bottom: calc(var(--tab-h) + 28px); }
 @media (min-width: 880px) { html { scroll-padding-bottom: 32px; } }
+
+/* Overall progress: just a bar with a button under it (not a card) */
+.all-box { display: flex; flex-direction: column; gap: 16px; margin: 4px 0 30px; }
+.all-box .pbar { height: 32px; }
+.all-box .pbar .lbl { font-size: 15px; }
+
+/* Typing umlauts with a real keyboard: the pending accent is shown where the letter will go */
+.pending { display: inline-block; min-width: 22px; text-align: center; margin-left: 1px; padding: 0 2px; color: var(--blue-t); border-bottom: 3px solid var(--blue); font-weight: 800; }
+.pending:empty { display: none; }
+.enter-hint kbd { font: inherit; font-weight: 800; padding: 0 6px; border: 2px solid var(--line); border-radius: 6px; color: var(--strong); }
+.enter-hint b { color: var(--strong); }
+
+/* Voice: round speaker buttons */
+.speak {
+  flex: none; width: 46px; height: 46px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: 2px solid var(--line); border-radius: 50%; background: var(--bg); color: var(--blue);
+  box-shadow: 0 3px 0 var(--line); transition: transform 0.12s var(--ease), box-shadow 0.12s var(--ease);
+}
+.speak svg { width: 24px; height: 24px; }
+.speak:active { transform: translateY(3px); box-shadow: 0 0 0 var(--line); }
+.speak.sm { width: 32px; height: 32px; margin-left: 10px; vertical-align: middle; box-shadow: 0 2px 0 var(--line); }
+.speak.sm svg { width: 18px; height: 18px; }
+.speak.sm:active { transform: translateY(2px); box-shadow: none; }
+.bubble.with-speak { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fb > div:first-child { position: relative; padding-right: 58px; flex: 1; min-height: 46px; }
+.fb-speak { position: absolute; top: 0; right: 0; }
+.note .speak { margin-left: 8px; }

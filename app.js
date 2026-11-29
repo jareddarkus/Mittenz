@@ -36,6 +36,7 @@
     user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
     backspace: '<svg viewBox="0 0 24 24"><path class="shape" d="M8.2 5.5h12.3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H8.2L3 12z"/><path class="cross" d="M10.5 9.5l5 5M15.5 9.5l-5 5"/></svg>',
     shift: '<svg viewBox="0 0 24 24"><path d="M12 4.5l7.5 8.5h-4.5v6h-6v-6H4.5z"/></svg>',
+    speaker: '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.8a7.6 7.6 0 0 1 0 10.4"/></svg>',
   };
   const mascot = (name, size = "md", extra = "", id = "") =>
     `<img ${id ? `id="${id}"` : ""} class="mascot ${size} ${extra}" src="assets/mascot/${name}.svg" alt="" draggable="false">`;
@@ -296,11 +297,11 @@
     return `<div class="pbar" style="--p:${p}%"><div class="fill" style="width:${p}%"></div><span class="lbl">${n}/${total}</span></div>`;
   };
   // A topic card is collapsed: tap it to reveal its Review + Exam buttons (only one card is open at a time).
-  const topicCard = (kind, t, c, o = {}) => {
-    const id = o.id || t.id, more = `tc-${kind}-${id}`;
+  const topicCard = (kind, t, c) => {
+    const id = t.id, more = `tc-${kind}-${id}`;
     return `<div class="topic-card">
       <div class="tc-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="${more}">
-        <div class="tc-head"><div class="ico ${c.known === c.total ? "green" : ""}">${o.icon || t.icon}</div><div class="tc-titles"><h3>${esc(o.name || t.name)}</h3><p>${esc(o.sub || t.de)}</p></div><span class="tc-chev">${I.chev}</span></div>
+        <div class="tc-head"><div class="ico ${c.known === c.total ? "green" : ""}">${t.icon}</div><div class="tc-titles"><h3>${esc(t.name)}</h3><p>${esc(t.de)}</p></div><span class="tc-chev">${I.chev}</span></div>
         ${pbar(c.known, c.total)}
       </div>
       <div class="tc-more" id="${more}" inert><div class="tc-more-in"><div class="tc-actions"><a class="btn btn-white" href="#/${kind}/learn/${id}">Review</a><a class="btn btn-green" href="#/${kind}/exams/play/${id}">Exam</a></div></div></div></div>`;
@@ -334,24 +335,23 @@
     const cnt = (t) => (isWords ? counts(t) : gramCounts(t));
     const all = list.reduce((a, t) => { const c = cnt(t); return { known: a.known + c.known, total: a.total + c.total }; }, { known: 0, total: 0 });
     tabScreen(kind, `${head(SECTIONS[kind].title)}
-      ${topicCard(kind, null, all, { id: "all", icon: "⭐", name: "All topics", sub: isWords ? "Everything together" : "All grammar together" })}
+      <div class="all-box">${pbar(all.known, all.total)}<a class="btn btn-green" href="#/${kind}/exams/play/all">Exam: all topics</a></div>
       ${list.map((t) => topicCard(kind, t, cnt(t))).join("")}`);
   }
 
   const wordTable = (t) => `<table class="word-table"><thead><tr><th>German</th><th>English</th><th>Known</th></tr></thead><tbody>
-      ${t.words.map((w) => `<tr class="${isKnown(w.id) ? "known" : ""}"><td class="de">${esc(w.de)}</td><td>${esc(w.en[0])}</td><td><span class="dot">${I.check}</span></td></tr>`).join("")}
+      ${t.words.map((w) => `<tr class="${isKnown(w.id) ? "known" : ""}"><td class="de">${esc(w.de)}${speakBtn(w.de, "sm")}</td><td>${esc(w.en[0])}</td><td><span class="dot">${I.check}</span></td></tr>`).join("")}
       </tbody></table>`;
 
   function wordsTopic(id) {
-    const one = D.vocab.find((x) => x.id === id);
-    if (!one && id !== "all") return go("words", true);
-    const list = one ? [one] : D.vocab;
-    const known = list.reduce((a, t) => a + counts(t).known, 0), total = list.reduce((a, t) => a + t.words.length, 0);
-    tabScreen("words", `${head(one ? one.name : "All topics", "#/words", "Words · Review")}
-      <div class="summary">${pbar(known, total)}</div>
-      ${list.map((t) => (one ? "" : `<p class="section-label">${esc(t.name)}</p>`) + wordTable(t)).join("")}
+    const t = D.vocab.find((x) => x.id === id);
+    if (!t) return go("words", true);
+    const c = counts(t);
+    tabScreen("words", `${head(t.name, "#/words", "Words · Review")}
+      <div class="summary">${pbar(c.known, c.total)}</div>
+      ${wordTable(t)}
       <div class="legend"><span class="known"><span class="dot"></span>known</span><span><span class="dot"></span>not learned yet</span></div>
-      <a class="btn btn-green practice" href="#/words/exams/play/${id}">Take the exam</a>`);
+      <a class="btn btn-green practice" href="#/words/exams/play/${t.id}">Take the exam</a>`);
   }
 
   const grammarBody = (t) => t.sections.map((s) => {
@@ -362,12 +362,11 @@
   }).join("");
 
   function grammarTopic(id) {
-    const one = D.grammar.find((x) => x.id === id);
-    if (!one && id !== "all") return go("grammar", true);
-    const list = one ? [one] : D.grammar;
-    tabScreen("grammar", `${head(one ? one.name : "All topics", "#/grammar", "Grammar · Review")}
-      ${list.map((t) => (one ? "" : `<h2 class="g-h">${esc(t.name)}</h2>`) + grammarBody(t)).join("")}
-      <a class="btn btn-green practice" href="#/grammar/exams/play/${id}">Take the exam</a>`);
+    const t = D.grammar.find((x) => x.id === id);
+    if (!t) return go("grammar", true);
+    tabScreen("grammar", `${head(t.name, "#/grammar", "Grammar · Review")}
+      ${grammarBody(t)}
+      <a class="btn btn-green practice" href="#/grammar/exams/play/${t.id}">Take the exam</a>`);
   }
 
   /* ---------- quiz engine ---------- */
@@ -406,6 +405,7 @@
     window.removeEventListener("keydown", onKey);
     clearTimeout(repeatTimer);
     clearTimeout(talkTimer);
+    if (synth) { try { synth.cancel(); } catch {} } // stop talking when you leave the exam
     state.lesson = null;
   }
 
@@ -430,6 +430,33 @@
     ["Normal", "Decisive", "Excited"].forEach((e) => [1, 2, 3].forEach((n) => { new Image().src = frameSrc(e, n); }));
   }
 
+  /* ---------- voice: reads German aloud with the device's built-in voice (free, no setup) ---------- */
+  const SOUND_KEY = "mittenz_sound";
+  const soundOn = () => store.get(SOUND_KEY) !== "off"; // auto-play on/off (the speaker buttons always work)
+  const synth = window.speechSynthesis || null;
+  let deVoice = null, voicesLoaded = false;
+  function pickVoice() {
+    if (!synth) return;
+    const vs = synth.getVoices() || [];
+    voicesLoaded = vs.length > 0;
+    const score = (v) => (/google|natural|neural|premium|enhanced/i.test(v.name) ? 4 : 0) + (/^de[-_]DE/i.test(v.lang) ? 2 : 0) + (v.localService ? 1 : 0);
+    deVoice = vs.filter((v) => /^de([-_]|$)/i.test(v.lang)).sort((a, b) => score(b) - score(a))[0] || null;
+  }
+  if (synth) { pickVoice(); if (synth.addEventListener) synth.addEventListener("voiceschanged", pickVoice); else synth.onvoiceschanged = pickVoice; }
+  const voiceOk = () => !!synth && (!voicesLoaded || !!deVoice); // voices not loaded yet = assume there is one
+  function speak(text) {
+    if (!synth || !text) return;
+    try {
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "de-DE"; if (deVoice) u.voice = deVoice; u.rate = 0.92;
+      synth.speak(u);
+    } catch {}
+  }
+  const autoSpeak = (text) => { if (soundOn() && voiceOk()) speak(text); };
+  const speakBtn = (text, cls = "") => voiceOk() ? `<button class="speak ${cls}" type="button" data-say="${esc(text)}" aria-label="Listen">${I.speaker}</button>` : "";
+  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest(".speak"); if (b) speak(b.dataset.say); });
+
   // Two keyboards: QWERTZ with ä ö ü ß when typing German, QWERTY when typing English. ⇧ = shift (one capital letter).
   const KEYBOARDS = {
     de: { n: 11, rows: ["qwertzuiopü".split(""), "asdfghjklöä".split(""), ["⇧", ..."yxcvbnmß".split(""), "⌫"], [" "]] },
@@ -445,9 +472,12 @@
   // On computers (mouse + real keyboard) the big on-screen keyboard is hidden; these extras take its place:
   // a small bar for ⇧ ä ö ü ß (German questions only) and a reminder that Enter checks the answer.
   const finePointer = () => !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
-  const lessonExtras = (q) => !finePointer() ? "" :
-    (q.kind === "word" && q.dir === "de-en" ? "" : `<div class="chars">${["⇧", "ä", "ö", "ü", "ß"].map(keyHTML).join("")}</div>`) +
-    '<p class="enter-hint">Press Enter to check</p>';
+  const lessonExtras = (q) => {
+    if (!finePointer()) return "";
+    const german = !(q.kind === "word" && q.dir === "de-en");
+    return (german ? `<div class="chars">${["⇧", "ä", "ö", "ü", "ß"].map(keyHTML).join("")}</div>` : "") +
+      `<p class="enter-hint">Press Enter to check.${german ? ' For umlauts press <kbd>"</kbd> then <b>a</b>, <b>o</b> or <b>u</b> (and <b>s</b> for ß).' : ""}</p>`;
+  };
   const hasCase = (c) => c.length === 1 && c !== "ß" && c.toLowerCase() !== c.toUpperCase();
   function refreshKeys() {
     const L = state.lesson;
@@ -468,13 +498,13 @@
     if (q.kind === "gram") {
       const [pre, post] = q.text.split("___");
       title = "Fill in the blank";
-      body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big sentence">${esc(pre)}<span class="blank" id="blank"><span id="typed"></span><i class="caret"></i></span>${esc(post)}</div></div>
+      body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big sentence">${esc(pre)}<span class="blank" id="blank"><span id="typed"></span><span class="pending" id="pending"></span><i class="caret"></i></span>${esc(post)}</div></div>
         <p class="hint">${esc(q.hint)}</p>${lessonExtras(q)}`;
     } else {
       title = q.dir === "de-en" ? "Write this in English" : "Write this in German";
-      body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big">${esc(q.prompt)}</div></div>
+      body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big${q.dir === "de-en" && voiceOk() ? " with-speak" : ""}"><span>${esc(q.prompt)}</span>${q.dir === "de-en" ? speakBtn(q.prompt) : ""}</div></div>
         ${q.noun && q.dir === "en-de" ? '<p class="hint">Include the article: der, die or das</p>' : ""}
-        <div class="answer-box" id="box"><span id="typed"></span><i class="caret"></i></div>${lessonExtras(q)}`;
+        <div class="answer-box" id="box"><span id="typed"></span><span class="pending" id="pending"></span><i class="caret"></i></div>${lessonExtras(q)}`;
     }
     render(`<div class="lesson${L.i === 0 ? " enter" : ""}">
       <header class="lesson-top"><button class="x" id="quit" type="button" aria-label="Quit">${I.close}</button><div class="progress"><div class="fill" style="width:${prevPct}%"></div></div></header>
@@ -482,6 +512,8 @@
       <footer class="lesson-bottom" id="bottom"><button class="btn btn-green" id="check" type="button" disabled>Check</button>${keyboardHTML(q.kind === "word" && q.dir === "de-en" ? "en" : "de")}</footer></div>`);
     L.shift = false;
     talk("Normal", 150); // the cat "says" the question
+    L.dead = null;
+    if (q.kind === "word" && q.dir === "de-en") setTimeout(() => { if (state.lesson === L && L.qs[L.i] === q) autoSpeak(q.prompt); }, 250); // German prompt is read aloud
     if (prevPct !== pct) requestAnimationFrame(() => requestAnimationFrame(() => { const f = $(".progress .fill"); if (f) f.style.width = pct + "%"; }));
     $("#quit").onclick = confirmQuit;
     $("#check").onclick = check;
@@ -509,6 +541,7 @@
   function press(ch) {
     const L = state.lesson;
     if (!L || L.phase !== "answer" || L.modal) return;
+    setDead(null);
     if (ch === "⇧") { L.shift = !L.shift; refreshKeys(); return; }
     if (ch === "⌫") L.typed = L.typed.slice(0, -1);
     else if (L.typed.length < 40 && !(ch === " " && (!L.typed || L.typed.endsWith(" ")))) {
@@ -524,18 +557,51 @@
     }
   }
 
-  function onKey(e) { // physical keyboard (desktop): same behaviour as the on-screen one
+  /* Umlauts on a normal (US) keyboard. The answer box isn't a text field, so the operating system can't show a
+     pending "dead key" accent. We handle it ourselves and show it: press " (or a dead key / Option+U) and a ¨ appears;
+     then a, o or u gives ä, ö, ü (and s gives ß). Already-composed letters from the OS (ü, ß, AltGr...) work too. */
+  const UMLAUT = { a: "ä", o: "ö", u: "ü", A: "Ä", O: "Ö", U: "Ü" };
+  const deadGlyph = (e) => {
+    if (e.code === "Quote") return e.shiftKey ? "¨" : "´";
+    if (e.code === "Backquote") return e.shiftKey ? "~" : "`";
+    if (e.code === "Digit6" && e.shiftKey) return "^";
+    return ({ KeyU: "¨", KeyE: "´", KeyI: "^", KeyN: "~" })[e.code] || "¨"; // Mac: Option+U / E / I / N
+  };
+  function setDead(g) {
     const L = state.lesson;
-    if (!L || L.modal || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!L) return;
+    L.dead = g || null;
+    const p = $("#pending");
+    if (p) p.textContent = L.dead || "";
+  }
+
+  function onKey(e) { // physical keyboard (computers): same behaviour as the on-screen one
+    const L = state.lesson;
+    const altGr = e.ctrlKey && e.altKey; // Windows reports AltGr as Ctrl+Alt
+    if (!L || L.modal || e.metaKey || (e.ctrlKey && !altGr)) return;
     if (e.key === "Enter") {
-      e.preventDefault();
+      e.preventDefault(); setDead(null);
       if (L.phase === "answer") { if (L.typed.trim()) check(); }
       else if (L.phase === "feedback") next();
       return;
     }
     if (L.phase !== "answer") return;
-    if (e.key === "Backspace") { e.preventDefault(); press("⌫"); }
-    else if (e.key.length === 1 && /[a-zA-ZäöüÄÖÜß' ]/.test(e.key)) { e.preventDefault(); press(e.key); }
+    if (["Shift", "Alt", "AltGraph", "Control", "Meta", "CapsLock"].includes(e.key)) return; // modifiers keep a pending accent
+    if (e.key === "Escape") { setDead(null); return; }
+    if (e.key === "Backspace") { e.preventDefault(); if (L.dead) setDead(null); else press("⌫"); return; }
+    if (e.key === "Dead" || e.key === '"') { // start of an accent (US-International dead key, Mac Option+U, or a plain " key)
+      if (e.key === '"') e.preventDefault();
+      setDead(e.key === '"' ? "¨" : deadGlyph(e));
+      return;
+    }
+    if (L.dead) {
+      const d = L.dead; setDead(null);
+      if (d === "¨" && UMLAUT[e.key]) { e.preventDefault(); press(UMLAUT[e.key]); return; }
+      if (d === "¨" && (e.key === "s" || e.key === "S")) { e.preventDefault(); press("ß"); return; }
+      if (d === "´" && e.key === " ") { e.preventDefault(); press("'"); return; } // dead apostrophe + space = '
+      // anything else: the OS may already have composed it (ä ö ü ß) or it's a normal key: handled below
+    }
+    if (e.key.length === 1 && /[a-zA-ZäöüÄÖÜß' ]/.test(e.key)) { e.preventDefault(); press(e.key); }
   }
 
   function record(q, ok) {
@@ -577,6 +643,7 @@
   function check() {
     const L = state.lesson, q = L.qs[L.i];
     if (L.phase !== "answer" || !L.typed.trim()) return;
+    setDead(null);
     const ok = isCorrect(q, L.typed);
     L.phase = "feedback";
     L.results.push({ q, ok, typed: L.typed });
@@ -590,9 +657,11 @@
     const tip = ok ? spellingNotice(q, L.typed) : "";
     // With a spelling correction the panel shows only the correction (no praise word): less to read.
     const heading = ok ? (tip ? "" : pick(PRAISE)) : "Correct answer:";
-    bottom.innerHTML = `<div class="fb"><div>${heading ? `<strong>${heading}</strong>` : ""}${ok ? tip : `<div class="fb-ans">${esc(shown)}</div>`}</div>
+    const say = q.kind === "gram" ? q.text.replace("___", q.display) : q.dir === "en-de" ? q.display : ""; // German to read aloud
+    bottom.innerHTML = `<div class="fb"><div>${heading ? `<strong>${heading}</strong>` : ""}${ok ? tip : `<div class="fb-ans">${esc(shown)}</div>`}${say ? speakBtn(say, "fb-speak") : ""}</div>
       <button class="btn ${ok ? "btn-green" : "btn-red"}" id="next" type="button">Continue</button></div>`;
     $("#next").onclick = next;
+    if (say) autoSpeak(say);
     ["#blank", "#box"].forEach((s) => $(s) && $(s).classList.add(ok ? "ok" : "no"));
     $$(".caret").forEach((c) => c.remove());
     const mc = $("#mascot");
@@ -652,12 +721,21 @@
       <div class="seg" role="group" aria-label="Appearance">${[["system", "System"], ["light", "Light"], ["dark", "Dark"]]
         .map(([k, l]) => `<button type="button" data-theme="${k}" aria-pressed="${themeMode() === k}">${l}</button>`).join("")}</div>
       <p class="note">System follows your phone's setting.</p>
+      <p class="section-label">Voice</p>
+      <div class="seg" role="group" aria-label="Voice">${[["on", "Read aloud"], ["off", "Silent"]]
+        .map(([k, l]) => `<button type="button" data-sound="${k}" aria-pressed="${(soundOn() ? "on" : "off") === k}">${l}</button>`).join("")}</div>
+      <p class="note">${!synth ? "This browser can't read text aloud." : voicesLoaded && !deVoice ? "No German voice found on this device. Add one in your system settings." : `Reads German words and sentences aloud with your device's voice${deVoice ? ` (${esc(deVoice.name)})` : ""}. The speaker buttons always work.`} ${speakBtn("Hallo! Willkommen bei Mittenz.", "sm")}</p>
       <button class="btn btn-white" id="logout" type="button" style="color:var(--red)">Log out</button>
       <p class="app-ver" style="margin-top:22px">Mittenz v${esc(VERSION)}</p>`);
-    $$(".seg button").forEach((b) => (b.onclick = () => {
+    $$(".seg button[data-theme]").forEach((b) => (b.onclick = () => {
       store.set(THEME_KEY, b.dataset.theme);
       applyTheme(true);
-      $$(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      $$(".seg button[data-theme]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    }));
+    $$(".seg button[data-sound]").forEach((b) => (b.onclick = () => {
+      store.set(SOUND_KEY, b.dataset.sound);
+      $$(".seg button[data-sound]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      if (b.dataset.sound === "on") speak("Hallo!");
     }));
     $("#logout").onclick = async () => {
       try { await api("/auth/logout", { method: "POST" }); } catch {}
