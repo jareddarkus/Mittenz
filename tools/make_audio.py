@@ -25,7 +25,7 @@ DEFAULT_RATE, DEFAULT_PITCH = "+6%", "+4Hz"  # a little quicker and brighter = c
 # Clean-up applied to every clip: cut silence at both ends, even loudness, a little silence in front (phones clip the
 # first milliseconds of audio) and behind.
 TRIM = "silenceremove=start_periods=1:start_threshold=-50dB"  # only the silence at the very start (we also trim the end, reversed)
-POLISH = f"{TRIM},areverse,{TRIM},areverse,loudnorm=I=-17:TP=-2:LRA=7,adelay=80|80,apad=pad_dur=0.12"
+POLISH = f"{TRIM},areverse,{TRIM},areverse,loudnorm=I=-17:TP=-2:LRA=7,adelay=80|80,apad=pad_dur=0.12,aresample=async=1:first_pts=0"
 # Piper engine (offline, lower quality)
 PIPER_DIR = Path(os.environ.get("MITTENZ_VOICES", Path.home() / ".cache" / "mittenz-piper"))
 HF = "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0"
