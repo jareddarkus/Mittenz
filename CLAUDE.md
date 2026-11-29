@@ -5,6 +5,7 @@ Duolingo-style language-learning app, served via GitHub Pages from `main`.
 ## Workflow
 - Commit and push directly to `main` so the live app always has the latest updates (owner's standing instruction). No PRs unless asked.
 - VERSIONING (owner's rule): the app shows its version (small gray text after the logo in the sidebar, under the logo on the welcome screen, and at the bottom of Profile). On EVERY user-visible update bump it: `sed -i 's/OLD/NEW/g' index.html` (it appears once as `window.MITTENZ_VERSION` and in the `?v=` cache-busting query strings of styles.css/data.js/app.js). Patch for fixes, minor for features. At the end of every message that ships an update, tell the owner the new version so they can confirm they are looking at the latest build (browsers cache).
+- SPEED (owner's request): ship small changes immediately after a quick targeted check (the one or two tests that cover the change); run the full test suites only for big releases. The owner wants updates as fast as possible.
 - Test before pushing: the live site is what the owner opens on their phone. Also run `python3 tools/make_audio.py --check` (every German text must have an MP3).
 
 ## Layout
