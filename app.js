@@ -377,6 +377,7 @@
     const t = D.vocab.find((x) => x.id === id);
     if (!t) return go("words", true);
     const c = counts(t);
+    prefetchClips(t.words.map((w) => w.de));
     tabScreen("words", `${head(t.name, "#/words", "Words · Review")}
       <div class="summary">${pbar(c)}</div>
       ${wordTable(t)}
@@ -427,11 +428,13 @@
       const pool = topicId === "all" ? allExercises() : ((D.grammar.find((t) => t.id === topicId) || { exercises: [] }).exercises);
       qs = shuffle(prioritySample(pool, (e) => gramSt(e.id), (e) => 1 / (1 + ((state.progress.data.grammar[e.id] || {}).r || 0) * 0.3), Math.min(10, pool.length)))
         .map((e) => {
-          const start = /^\s*___/.test(e.text); // blank opens the sentence, so the answer starts with a capital
-          return { kind: "gram", id: e.id, text: e.text, hint: e.hint, answers: e.answers, sentenceStart: start, display: start ? capFirst(e.answers[0]) : e.answers[0] };
+          const text = e.text.replace(/___(\s+___)+/g, "___"); // "Wo ___ ___?" is ONE blank for a two-word answer
+          const start = /^\s*___/.test(text); // blank opens the sentence, so the answer starts with a capital
+          return { kind: "gram", id: e.id, text, hint: e.hint, answers: e.answers, sentenceStart: start, display: start ? capFirst(e.answers[0]) : e.answers[0] };
         });
     }
     if (!qs.length) return go(kind, true);
+    prefetchClips(qs.map((q) => (q.kind === "gram" ? q.text.replace("___", q.display) : q.dir === "de-en" ? q.prompt : q.display))); // the recordings are ready before they are needed
     state.lesson = { doneBefore: fullTopics(kind), kind, topicId, qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: "#/" + kind };
     window.addEventListener("keydown", onKey);
     renderQuestion();
@@ -441,7 +444,7 @@
     window.removeEventListener("keydown", onKey);
     clearTimeout(repeatTimer);
     clearTimeout(talkTimer); clearInterval(talkLoop); clearTimeout(talkSafety);
-    if (synth) { try { synth.cancel(); } catch {} } // stop talking when you leave the exam
+    stopSpeech(); // stop talking when you leave the exam
     state.lesson = null;
   }
 
@@ -487,6 +490,7 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {
+      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {} // iOS: play even when the ringer switch is on silent
       ac = new AC();
       const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600; // takes the harshness off
       master = ac.createGain(); master.gain.value = 0.55;
@@ -534,15 +538,53 @@
     deVoice = vs.filter((v) => /^de([-_]|$)/i.test(v.lang)).sort((a, b) => score(b) - score(a))[0] || null;
   }
   if (synth) { pickVoice(); if (synth.addEventListener) synth.addEventListener("voiceschanged", pickVoice); else synth.onvoiceschanged = pickVoice; }
-  const voiceOk = () => !!synth && (!voicesLoaded || !!deVoice); // voices not loaded yet = assume there is one
+  const synthOk = () => !!synth && (!voicesLoaded || !!deVoice); // voices not loaded yet = assume there is one
+
+  /* Recorded German (Piper, see tools/make_audio.py): assets/audio/manifest.json maps every German word / sentence of the
+     app to an MP3. Those play first (natural, the same on every phone); a text without a recording falls back to the
+     device's own voice above. Clips are decoded into Web Audio buffers and prefetched when an exam starts, so they
+     start instantly. */
+  let clips = null; // text -> file name
+  const clipRaw = new Map(), clipBuf = new Map();
+  async function loadClipManifest() {
+    try { const r = await fetch("assets/audio/manifest.json?v=" + VERSION); if (r.ok) clips = (await r.json()).clips || null; } catch {}
+  }
+  const hasClip = (text) => !!(clips && text && clips[text]);
+  const voiceOk = (text) => hasClip(text) || synthOk();
+  function getClip(text) { // decoded audio for a text (null if there is none / audio is not unlocked yet)
+    if (!hasClip(text) || !ac) return Promise.resolve(null);
+    if (!clipBuf.has(text)) {
+      if (!clipRaw.has(text)) clipRaw.set(text, fetch("assets/audio/" + clips[text]).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null));
+      clipBuf.set(text, clipRaw.get(text).then((d) => (d ? new Promise((res, rej) => ac.decodeAudioData(d.slice(0), res, rej)) : null)).catch(() => null));
+    }
+    return clipBuf.get(text);
+  }
+  const prefetchClips = (texts) => texts.forEach((t) => { getClip(t); });
+  let curClip = null;
+  function stopSpeech() {
+    if (synth) { try { synth.cancel(); } catch {} }
+    if (curClip) { try { curClip.onended = null; curClip.stop(); } catch {} curClip = null; }
+  }
   // With an emotion (inside an exam) the cat talks exactly while the voice speaks: its mouth starts moving when the
-  // sound starts (onstart) and stops when it ends (onend), so the animation and the audio stay together.
+  // sound starts and stops when it ends, so the animation and the audio stay together.
   let speechId = 0;
-  function speak(text, emotion) {
+  async function playClip(text, emotion, id) {
+    const buf = await getClip(text);
+    if (!buf) return false;
+    if (id !== speechId) return true; // a newer sound replaced this one while it loaded
+    if (ac.state === "suspended") { try { await ac.resume(); } catch {} }
+    if (id !== speechId) return true;
+    const src = ac.createBufferSource();
+    src.buffer = buf; src.connect(ac.destination);
+    src.onended = () => { if (curClip === src) curClip = null; if (id === speechId && emotion) talkStop(); };
+    curClip = src; src.start();
+    if (emotion) talkStart(emotion);
+    return true;
+  }
+  function speakSynth(text, emotion, id) {
     if (!synth || !text) return;
     try {
-      synth.cancel();
-      const u = new SpeechSynthesisUtterance(text), id = ++speechId;
+      const u = new SpeechSynthesisUtterance(text);
       u.lang = "de-DE"; if (deVoice) u.voice = deVoice; u.rate = 0.92;
       if (emotion) {
         let started = false;
@@ -554,9 +596,18 @@
       synth.speak(u);
     } catch {}
   }
-  const autoSpeak = (text, emotion) => { if (soundOn() && voiceOk()) speak(text, emotion); };
-  const willSpeak = (text) => !!text && soundOn() && voiceOk();
-  const speakBtn = (text, cls = "") => voiceOk() ? `<button class="speak ${cls}" type="button" data-say="${esc(text)}" aria-label="Listen">${I.speaker}</button>` : "";
+  function speak(text, emotion) {
+    if (!text) return;
+    const id = ++speechId;
+    stopSpeech();
+    if (hasClip(text)) {
+      ensureAudio();
+      playClip(text, emotion, id).then((ok) => { if (!ok && id === speechId) speakSynth(text, emotion, id); }); // no audio engine yet: device voice
+    } else speakSynth(text, emotion, id);
+  }
+  const autoSpeak = (text, emotion) => { if (soundOn() && voiceOk(text)) speak(text, emotion); };
+  const willSpeak = (text) => !!text && soundOn() && voiceOk(text);
+  const speakBtn = (text, cls = "") => voiceOk(text) ? `<button class="speak ${cls}" type="button" data-say="${esc(text)}" aria-label="Listen">${I.speaker}</button>` : "";
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest(".speak");
     if (!b) return;
@@ -611,7 +662,7 @@
         <p class="hint">${esc(q.hint)}</p>${lessonExtras(q)}`;
     } else {
       title = q.dir === "de-en" ? "Write this in English" : 'Write this in <span class="lang-de">German</span>';
-      body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big${q.dir === "de-en" && voiceOk() ? " with-speak" : ""}"><span>${esc(q.prompt)}</span>${q.dir === "de-en" ? speakBtn(q.prompt) : ""}</div></div>
+      body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big${q.dir === "de-en" && voiceOk(q.prompt) ? " with-speak" : ""}"><span>${esc(q.prompt)}</span>${q.dir === "de-en" ? speakBtn(q.prompt) : ""}</div></div>
         ${q.noun && q.dir === "en-de" ? '<p class="hint">Include the article: der, die or das</p>' : ""}
         <div class="answer-box" id="box"><input id="answer" class="answer-input" type="text" inputmode="none" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></div>${lessonExtras(q)}`;
     }
@@ -620,7 +671,7 @@
       <main class="lesson-body"><h2 class="lesson-title">${title}</h2>${body}</main>
       <footer class="lesson-bottom" id="bottom"><button class="btn btn-green" id="check" type="button" disabled>Check</button>${keyboardHTML(q.kind === "word" && q.dir === "de-en" ? "en" : "de")}</footer></div>`);
     L.shift = false;
-    speechId++; if (synth) { try { synth.cancel(); } catch {} } // a new question: stop reading the last one
+    speechId++; stopSpeech(); // a new question: stop reading the last one
     const reads = q.kind === "word" && q.dir === "de-en" && willSpeak(q.prompt);
     if (reads) setTimeout(() => { if (state.lesson === L && L.qs[L.i] === q) autoSpeak(q.prompt, "Normal"); }, 250); // German prompt is read aloud, the cat talks with it
     else talk("Normal", 150); // otherwise the cat "says" the question with a short animation
@@ -891,7 +942,7 @@
       <p class="section-label">Voice</p>
       <div class="seg" role="group" aria-label="Voice">${[["on", "Read aloud"], ["off", "Silent"]]
         .map(([k, l]) => `<button type="button" data-sound="${k}" aria-pressed="${(soundOn() ? "on" : "off") === k}">${l}</button>`).join("")}</div>
-      <p class="note">${!synth ? "This browser can't read text aloud." : voicesLoaded && !deVoice ? "No German voice found on this device. Add one in your system settings." : `Reads German words and sentences aloud with your device's voice${deVoice ? ` (${esc(deVoice.name)})` : ""}. The speaker buttons always work.`} ${speakBtn("Hallo! Willkommen bei Mittenz.", "sm")}</p>
+      <p class="note">${clips ? "Natural German voice, recorded for every word and sentence. Anything without a recording uses your device's voice." : !synth ? "This browser can't read text aloud." : voicesLoaded && !deVoice ? "No German voice found on this device. Add one in your system settings." : `Reads German words and sentences aloud with your device's voice${deVoice ? ` (${esc(deVoice.name)})` : ""}.`} The speaker buttons always work. ${speakBtn("Hallo! Willkommen bei Mittenz.", "sm")}</p>
       <p class="section-label">Sound effects</p>
       <div class="seg" role="group" aria-label="Sound effects">${[["on", "On"], ["off", "Off"]]
         .map(([k, l]) => `<button type="button" data-fx="${k}" aria-pressed="${(sfxOn() ? "on" : "off") === k}">${l}</button>`).join("")}</div>
@@ -932,7 +983,7 @@
   preloadMascots();
   (async function boot() {
     render('<div class="loading"><div class="spinner"></div></div>');
-    await loadSession();
+    await Promise.all([loadSession(), loadClipManifest()]);
     route();
   })();
 })();
