@@ -6,7 +6,7 @@
   --orange: #ff9600; --yellow: #ffc800;
   --line: #e5e5e5; --muted: #afafaf; --text: #4b4b4b; --strong: #3c3c3c; --soft: #f7f7f7;
   --bg: #fff; --blue-line: #b6e6fc; --disabled-sh: #cfcfcf;
-  --green-t: #58a700; --red-t: #ea2b2b; --blue-t: #1899d6;
+  --green-t: #58a700; --red-t: #ea2b2b; --blue-t: #1899d6; --orange-t: #d97100;
   --tab-h: 72px;
   color-scheme: light;
   --font: "Nunito", ui-rounded, "SF Pro Rounded", -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
@@ -17,7 +17,7 @@
   color-scheme: dark;
   --bg: #131f24; --soft: #1b2a31; --line: #37464f; --muted: #7f949e; --text: #dce6ec; --strong: #fff;
   --green-l: #1d3517; --red-l: #3a1f22; --blue-l: #17323f; --blue-line: #2a566c; --disabled-sh: #2a3940;
-  --green-t: #89e219; --red-t: #ff7878; --blue-t: #49c0f8;
+  --green-t: #89e219; --red-t: #ff7878; --blue-t: #49c0f8; --orange-t: #ffae42;
 }
 :root[data-theme="dark"] .mascot { filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.55)); }
 
@@ -76,6 +76,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 .btn:active:not(:disabled) { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--sh); }
 .btn-green { background: var(--green); color: #fff; --sh: var(--green-d); }
 .btn-red { background: var(--red); color: #fff; --sh: var(--red-d); }
+.btn-blue { background: var(--blue); color: #fff; --sh: var(--blue-d); }
 .btn-white { background: var(--bg); color: var(--blue); border: 2px solid var(--line); --sh: var(--line); --depth: 3px; }
 .btn-ghost { background: none; color: var(--red); box-shadow: none; --depth: 0px; }
 .btn:disabled { background: var(--line); color: var(--muted); --sh: var(--disabled-sh); cursor: default; }
@@ -163,7 +164,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 .word-table tr.known td.de { color: var(--green-t); }
 .dot { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--line); color: #fff; }
 .dot svg { width: 16px; height: 16px; stroke-width: 4; opacity: 0; }
-.known .dot svg { opacity: 1; }
+.known .dot svg, .prog .dot svg { opacity: 1; }
+.prog .dot { background: var(--orange); }
+.word-table tr.prog td.de { color: var(--orange-t); }
+.legend .prog { color: var(--orange-t); }
 .known .dot { background: var(--green); }
 .legend { display: flex; gap: 16px; margin: 14px 2px 22px; font-size: 14px; color: var(--muted); align-items: center; }
 .legend .dot { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
@@ -486,7 +490,7 @@ html.theme-anim, html.theme-anim * { transition: background-color 0.3s ease, col
 .tc-actions .btn { flex: 1; }
 .pbar { --pbar-text: #7a7a7a; position: relative; height: 28px; border-radius: 99px; background: var(--line); overflow: hidden; }
 :root[data-theme="dark"] .pbar { --pbar-text: #a9bac2; }
-.pbar .fill { height: 100%; background: var(--green); border-radius: 99px; transform-origin: left center; transition: width 0.6s var(--ease); }
+.pbar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--green); border-radius: 99px; transform-origin: left center; transition: width 0.6s var(--ease); }
 .pbar .lbl {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   font-size: 14px; font-weight: 800; letter-spacing: 0.3px; color: transparent;
@@ -501,8 +505,6 @@ html { scroll-padding-bottom: calc(var(--tab-h) + 28px); }
 
 /* Overall progress: just a bar with a button under it (not a card) */
 .all-box { display: flex; flex-direction: column; gap: 16px; margin: 4px 0 30px; }
-.all-box .pbar { height: 32px; }
-.all-box .pbar .lbl { font-size: 15px; }
 
 /* Typing umlauts with a real keyboard: the pending accent is shown where the letter will go */
 .pending { display: inline-block; min-width: 22px; text-align: center; margin-left: 1px; padding: 0 2px; color: var(--blue-t); border-bottom: 3px solid var(--blue); font-weight: 800; }
@@ -525,3 +527,17 @@ html { scroll-padding-bottom: calc(var(--tab-h) + 28px); }
 .fb > div:first-child { position: relative; padding-right: 58px; flex: 1; min-height: 46px; }
 .fb-speak { position: absolute; top: 0; right: 0; }
 .note .speak { margin-left: 8px; }
+
+.pbar .fill.prog { background: var(--orange); }
+
+/* The answer field is a real text field (see "the answer field" in app.js) */
+.answer-input {
+  flex: 1; min-width: 0; width: 100%; height: 100%; min-height: 64px; padding: 0 6px; border: 0; border-radius: 0; outline: 0; background: transparent;
+  font: inherit; color: inherit; caret-color: var(--blue);
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; -webkit-appearance: none; appearance: none;
+}
+.answer-input::selection { background: var(--blue-l); color: var(--strong); }
+.answer-input[readonly] { cursor: default; }
+.answer-box { padding: 0; }
+.blank-input { display: inline-block; flex: none; width: 84px; min-width: 0; height: 1.4em; min-height: 0; padding: 0 4px; text-align: center; vertical-align: baseline; }
+.blank { padding: 0; }

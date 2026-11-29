@@ -36,6 +36,7 @@
     user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
     backspace: '<svg viewBox="0 0 24 24"><path class="shape" d="M8.2 5.5h12.3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H8.2L3 12z"/><path class="cross" d="M10.5 9.5l5 5M15.5 9.5l-5 5"/></svg>',
     shift: '<svg viewBox="0 0 24 24"><path d="M12 4.5l7.5 8.5h-4.5v6h-6v-6H4.5z"/></svg>',
+    tilde: '<svg viewBox="0 0 24 24"><path d="M4.5 13.5c2.2-4.5 4.4-4.5 7.5-1.5s5.3 3 7.5-1.5"/></svg>',
     speaker: '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.8a7.6 7.6 0 0 1 0 10.4"/></svg>',
   };
   const mascot = (name, size = "md", extra = "", id = "") =>
@@ -122,12 +123,16 @@
   /* ---------- content helpers ---------- */
   const allWords = () => D.vocab.flatMap((t) => t.words.map((w) => ({ ...w, topic: t.id })));
   const allExercises = () => D.grammar.flatMap((t) => t.exercises.map((e) => ({ ...e, topic: t.id })));
-  const isKnown = (id) => (state.progress.data.words[id] || {}).last === true;
-  const counts = (t) => ({ known: t.words.filter((w) => isKnown(w.id)).length, total: t.words.length });
-  const bar = (n, total) => `<div class="bar"><div class="fill" style="width:${total ? Math.round((n / total) * 100) : 0}%"></div></div>`;
-
-  // Less likely to appear the more often you got it right; words you got wrong (gray) and unseen words come first.
-  const weightOf = (s) => (!s ? 1.5 : (s.last === true ? 0.35 : 1) / (1 + s.r * 0.5));
+  // Learning state of a word or sentence: 0 = not learned yet (gray), 1 = in progress (orange ~), 2 = known (green check).
+  //  - words: translating the German word to English correctly = in progress; WRITING it in German correctly = known
+  //  - sentences (always written in German): first right = in progress, second right = known
+  //  - a miss on a KNOWN (green) item sends it back to in progress (orange): it must be written in German again.
+  //    Items that are orange or gray stay where they are. The more you get right, the less often it comes back.
+  const stOf = (s) => (!s ? 0 : s.st != null ? s.st : s.last === true ? 1 : 0); // old saves: "right last time" = in progress
+  const wordSt = (id) => stOf(state.progress.data.words[id]);
+  const gramSt = (id) => stOf(state.progress.data.grammar[id]);
+  const tally = (ids, stFn) => { let known = 0, prog = 0; ids.forEach((id) => { const v = stFn(id); if (v === 2) known++; else if (v === 1) prog++; }); return { known, prog, total: ids.length }; };
+  const counts = (t) => tally(t.words.map((w) => w.id), wordSt);
   function weightedSample(items, wf, n) {
     const pool = items.map((it) => ({ it, w: wf(it) }));
     const out = [];
@@ -290,11 +295,12 @@
   const SECTIONS = { words: { title: "Words" }, grammar: { title: "Grammar" } };
 
   // Grammar progress = sentences you got right the last time you saw them.
-  const gramCounts = (t) => ({ known: t.exercises.filter((e) => (state.progress.data.grammar[e.id] || {}).last === true).length, total: t.exercises.length });
-  // Progress bar with the count inside it: white on the green part, gray on the rest (see .pbar in styles.css).
-  const pbar = (n, total) => {
-    const p = total ? Math.round((n / total) * 100) : 0;
-    return `<div class="pbar" style="--p:${p}%"><div class="fill" style="width:${p}%"></div><span class="lbl">${n}/${total}</span></div>`;
+  const gramCounts = (t) => tally(t.exercises.map((e) => e.id), gramSt);
+  // Progress bar: green = known, orange = in progress; the count (known/total) is inside it:
+  // white on the colored part, gray on the rest (see .pbar in styles.css).
+  const pbar = (c) => {
+    const k = c.total ? Math.round((c.known / c.total) * 100) : 0, a = c.total ? Math.round(((c.known + c.prog) / c.total) * 100) : 0;
+    return `<div class="pbar" style="--p:${a}%"><div class="fill prog" style="width:${a}%"></div><div class="fill" style="width:${k}%"></div><span class="lbl">${c.known}/${c.total}</span></div>`;
   };
   // A topic card is collapsed: tap it to reveal its Review + Exam buttons (only one card is open at a time).
   const topicCard = (kind, t, c) => {
@@ -302,7 +308,7 @@
     return `<div class="topic-card">
       <div class="tc-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="${more}">
         <div class="tc-head"><div class="ico ${c.known === c.total ? "green" : ""}">${t.icon}</div><div class="tc-titles"><h3>${esc(t.name)}</h3><p>${esc(t.de)}</p></div><span class="tc-chev">${I.chev}</span></div>
-        ${pbar(c.known, c.total)}
+        ${pbar(c)}
       </div>
       <div class="tc-more" id="${more}" inert><div class="tc-more-in"><div class="tc-actions"><a class="btn btn-white" href="#/${kind}/learn/${id}">Review</a><a class="btn btn-green" href="#/${kind}/exams/play/${id}">Exam</a></div></div></div></div>`;
   };
@@ -333,14 +339,14 @@
   function topics(kind) {
     const isWords = kind === "words", list = isWords ? D.vocab : D.grammar;
     const cnt = (t) => (isWords ? counts(t) : gramCounts(t));
-    const all = list.reduce((a, t) => { const c = cnt(t); return { known: a.known + c.known, total: a.total + c.total }; }, { known: 0, total: 0 });
     tabScreen(kind, `${head(SECTIONS[kind].title)}
-      <div class="all-box">${pbar(all.known, all.total)}<a class="btn btn-green" href="#/${kind}/exams/play/all">Exam: all topics</a></div>
+      <div class="all-box"><a class="btn btn-blue" href="#/${kind}/exams/play/all">Exam: all topics</a></div>
       ${list.map((t) => topicCard(kind, t, cnt(t))).join("")}`);
   }
 
-  const wordTable = (t) => `<table class="word-table"><thead><tr><th>German</th><th>English</th><th>Known</th></tr></thead><tbody>
-      ${t.words.map((w) => `<tr class="${isKnown(w.id) ? "known" : ""}"><td class="de">${esc(w.de)}${speakBtn(w.de, "sm")}</td><td>${esc(w.en[0])}</td><td><span class="dot">${I.check}</span></td></tr>`).join("")}
+  const ST_CLASS = ["", "prog", "known"];
+  const wordTable = (t) => `<table class="word-table"><thead><tr><th>German</th><th>English</th><th>Status</th></tr></thead><tbody>
+      ${t.words.map((w) => { const v = wordSt(w.id); return `<tr class="${ST_CLASS[v]}"><td class="de">${esc(w.de)}${speakBtn(w.de, "sm")}</td><td>${esc(w.en[0])}</td><td><span class="dot">${v === 1 ? I.tilde : I.check}</span></td></tr>`; }).join("")}
       </tbody></table>`;
 
   function wordsTopic(id) {
@@ -348,9 +354,9 @@
     if (!t) return go("words", true);
     const c = counts(t);
     tabScreen("words", `${head(t.name, "#/words", "Words · Review")}
-      <div class="summary">${pbar(c.known, c.total)}</div>
+      <div class="summary">${pbar(c)}</div>
       ${wordTable(t)}
-      <div class="legend"><span class="known"><span class="dot"></span>known</span><span><span class="dot"></span>not learned yet</span></div>
+      <div class="legend"><span class="known"><span class="dot"></span>known</span><span class="prog"><span class="dot"></span>in progress</span><span><span class="dot"></span>not learned yet</span></div>
       <a class="btn btn-green practice" href="#/words/exams/play/${t.id}">Take the exam</a>`);
   }
 
@@ -374,8 +380,14 @@
     let qs = [];
     if (kind === "words") {
       const pool = topicId === "all" ? allWords() : (D.vocab.find((t) => t.id === topicId) || { words: [] }).words;
-      const picked = shuffle(weightedSample(pool, (w) => weightOf(state.progress.data.words[w.id]), Math.min(10, pool.length)));
-      const half = Math.ceil(picked.length / 2); // first half: you WRITE German (English prompt), second half: you write English
+      const stats = state.progress.data.words, n = Math.min(10, pool.length);
+      const st = (w) => stOf(stats[w.id]), rt = (w) => (stats[w.id] || {}).r || 0;
+      // First half: words you WRITE in German. Only words you already translated once qualify (in progress first),
+      // so a brand-new word is first shown in German for you to translate. Second half: you write English (new words first).
+      const germanPool = pool.filter((w) => st(w) >= 1);
+      const half1 = weightedSample(germanPool, (w) => (st(w) === 1 ? 3 : 1) / (1 + rt(w) * 0.3), Math.min(5, germanPool.length, n));
+      const rest = pool.filter((w) => !half1.includes(w));
+      const half2 = weightedSample(rest, (w) => (st(w) === 0 ? 3 : st(w) === 1 ? 1.2 : 0.4) / (1 + rt(w) * 0.3), n - half1.length);
       const everyWord = allWords();
       // English -> German: besides the word itself, accept any other German word that also means the shown English
       // (e.g. "bye" is both "Tschüss" and "Auf Wiedersehen").
@@ -384,12 +396,13 @@
         const same = everyWord.filter((o) => o.id !== w.id && o.en.some((e) => stripEn(e) === key));
         return [w.de, ...w.alt, ...same.flatMap((o) => [o.de, ...o.alt])];
       };
-      qs = picked.map((w, i) => i < half
-        ? { kind: "word", id: w.id, dir: "en-de", prompt: w.en[0], answers: germanFor(w), display: w.de, noun: w.noun }
-        : { kind: "word", id: w.id, dir: "de-en", prompt: w.de, answers: w.en, display: w.en[0], noun: w.noun });
+      qs = [
+        ...shuffle(half1).map((w) => ({ kind: "word", id: w.id, dir: "en-de", prompt: w.en[0], answers: germanFor(w), display: w.de, noun: w.noun })),
+        ...shuffle(half2).map((w) => ({ kind: "word", id: w.id, dir: "de-en", prompt: w.de, answers: w.en, display: w.en[0], noun: w.noun })),
+      ];
     } else {
       const pool = topicId === "all" ? allExercises() : ((D.grammar.find((t) => t.id === topicId) || { exercises: [] }).exercises);
-      qs = shuffle(weightedSample(pool, (e) => weightOf(state.progress.data.grammar[e.id]), Math.min(10, pool.length)))
+      qs = shuffle(weightedSample(pool, (e) => [3, 2, 0.5][gramSt(e.id)] / (1 + ((state.progress.data.grammar[e.id] || {}).r || 0) * 0.3), Math.min(10, pool.length)))
         .map((e) => {
           const start = /^\s*___/.test(e.text); // blank opens the sentence, so the answer starts with a capital
           return { kind: "gram", id: e.id, text: e.text, hint: e.hint, answers: e.answers, sentenceStart: start, display: start ? capFirst(e.answers[0]) : e.answers[0] };
@@ -498,13 +511,13 @@
     if (q.kind === "gram") {
       const [pre, post] = q.text.split("___");
       title = "Fill in the blank";
-      body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big sentence">${esc(pre)}<span class="blank" id="blank"><span id="typed"></span><span class="pending" id="pending"></span><i class="caret"></i></span>${esc(post)}</div></div>
+      body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big sentence">${esc(pre)}<span class="blank" id="blank"><input id="answer" class="answer-input blank-input" type="text" inputmode="none" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></span>${esc(post)}</div></div>
         <p class="hint">${esc(q.hint)}</p>${lessonExtras(q)}`;
     } else {
       title = q.dir === "de-en" ? "Write this in English" : "Write this in German";
       body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big${q.dir === "de-en" && voiceOk() ? " with-speak" : ""}"><span>${esc(q.prompt)}</span>${q.dir === "de-en" ? speakBtn(q.prompt) : ""}</div></div>
         ${q.noun && q.dir === "en-de" ? '<p class="hint">Include the article: der, die or das</p>' : ""}
-        <div class="answer-box" id="box"><span id="typed"></span><span class="pending" id="pending"></span><i class="caret"></i></div>${lessonExtras(q)}`;
+        <div class="answer-box" id="box"><input id="answer" class="answer-input" type="text" inputmode="none" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></div>${lessonExtras(q)}`;
     }
     render(`<div class="lesson${L.i === 0 ? " enter" : ""}">
       <header class="lesson-top"><button class="x" id="quit" type="button" aria-label="Quit">${I.close}</button><div class="progress"><div class="fill" style="width:${prevPct}%"></div></div></header>
@@ -512,12 +525,18 @@
       <footer class="lesson-bottom" id="bottom"><button class="btn btn-green" id="check" type="button" disabled>Check</button>${keyboardHTML(q.kind === "word" && q.dir === "de-en" ? "en" : "de")}</footer></div>`);
     L.shift = false;
     talk("Normal", 150); // the cat "says" the question
-    L.dead = null;
     if (q.kind === "word" && q.dir === "de-en") setTimeout(() => { if (state.lesson === L && L.qs[L.i] === q) autoSpeak(q.prompt); }, 250); // German prompt is read aloud
     if (prevPct !== pct) requestAnimationFrame(() => requestAnimationFrame(() => { const f = $(".progress .fill"); if (f) f.style.width = pct + "%"; }));
     $("#quit").onclick = confirmQuit;
     $("#check").onclick = check;
     bindKeyboard();
+    const inp = answerInput();
+    inp.addEventListener("input", syncAnswer);
+    inp.addEventListener("keydown", onAnswerKey);
+    inp.addEventListener("blur", dropPending);
+    L.pendingAt = null;
+    syncAnswer();
+    inp.focus({ preventScroll: true });
   }
 
   let repeatTimer = null;
@@ -538,76 +557,114 @@
     ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => kb.addEventListener(ev, stop));
   }
 
-  function press(ch) {
-    const L = state.lesson;
-    if (!L || L.phase !== "answer" || L.modal) return;
-    setDead(null);
-    if (ch === "⇧") { L.shift = !L.shift; refreshKeys(); return; }
-    if (ch === "⌫") L.typed = L.typed.slice(0, -1);
-    else if (L.typed.length < 40 && !(ch === " " && (!L.typed || L.typed.endsWith(" ")))) {
-      L.typed += L.shift && hasCase(ch) ? ch.toUpperCase() : ch;
-      if (L.shift) { L.shift = false; refreshKeys(); } // shift capitalizes one letter, then switches off
-    }
-    const t = $("#typed"), c = $("#check");
-    if (t) t.textContent = L.typed;
+  /* ---------- the answer field ----------
+     It is a REAL text field, so caret, selection (drag, double-click, Shift+arrows, Ctrl/Cmd+A), copy / cut / paste and
+     every shortcut work natively on computers, and tap-to-place-caret, selection handles and the copy/paste menu work
+     on phones. inputmode="none" keeps the phone's own keyboard away (the app has its own); dead keys / IME composition
+     (e.g. US-International " then u) are native and show their pending accent in the field. */
+  const UMLAUT = { a: "ä", o: "ö", u: "ü", A: "Ä", O: "Ö", U: "Ü" };
+  const answerInput = () => $("#answer");
+  const fireInput = (inp) => inp.dispatchEvent(new Event("input", { bubbles: true }));
+  function insertText(inp, t) { // at the caret, replacing the selection (used by the on-screen keys)
+    const s0 = inp.selectionStart, e0 = inp.selectionEnd;
+    if (inp.value.length - (e0 - s0) + t.length > inp.maxLength) return;
+    inp.setRangeText(t, s0, e0, "end"); fireInput(inp);
+  }
+  function backspaceAt(inp) { // deletes the selection, or the character before the caret
+    let s0 = inp.selectionStart; const e0 = inp.selectionEnd;
+    if (s0 === e0) { if (!s0) return; s0 -= 1; }
+    inp.setRangeText("", s0, e0, "end"); fireInput(inp);
+  }
+  function fitBlank(inp) { // the blank inside a sentence grows with what you type
+    const cs = getComputedStyle(inp), ctx = fitBlank.ctx || (fitBlank.ctx = document.createElement("canvas").getContext("2d"));
+    ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    inp.style.width = Math.max(84, Math.ceil(ctx.measureText(inp.value).width) + 32) + "px";
+  }
+  function syncAnswer() { // keeps the lesson in step with the field and wakes up the Check button
+    const L = state.lesson, inp = answerInput();
+    if (!L || !inp) return;
+    L.typed = inp.value;
+    if (inp.classList.contains("blank-input")) fitBlank(inp);
+    const c = $("#check");
     if (c) {
       const wasDisabled = c.disabled;
-      c.disabled = !L.typed.trim();
-      if (wasDisabled && !c.disabled) { c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop"); } // Check "wakes up"
+      c.disabled = !inp.value.trim();
+      if (wasDisabled && !c.disabled) { c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop"); }
     }
   }
 
-  /* Umlauts on a normal (US) keyboard. The answer box isn't a text field, so the operating system can't show a
-     pending "dead key" accent. We handle it ourselves and show it: press " (or a dead key / Option+U) and a ¨ appears;
-     then a, o or u gives ä, ö, ü (and s gives ß). Already-composed letters from the OS (ü, ß, AltGr...) work too. */
-  const UMLAUT = { a: "ä", o: "ö", u: "ü", A: "Ä", O: "Ö", U: "Ü" };
-  const deadGlyph = (e) => {
-    if (e.code === "Quote") return e.shiftKey ? "¨" : "´";
-    if (e.code === "Backquote") return e.shiftKey ? "~" : "`";
-    if (e.code === "Digit6" && e.shiftKey) return "^";
-    return ({ KeyU: "¨", KeyE: "´", KeyI: "^", KeyN: "~" })[e.code] || "¨"; // Mac: Option+U / E / I / N
-  };
-  function setDead(g) {
+  /* Plain US keyboard (no dead keys): press " and a ¨ appears, selected, right where the letter will go; then a / o / u
+     gives ä / ö / ü and s gives ß. Any other key cancels the accent. */
+  function dropPending() {
+    const L = state.lesson, inp = answerInput();
+    if (!L || L.pendingAt == null) return;
+    const at = L.pendingAt; L.pendingAt = null;
+    if (inp && inp.value[at] === "¨") { inp.setRangeText("", at, at + 1, "end"); fireInput(inp); }
+  }
+  function onAnswerKey(e) {
     const L = state.lesson;
-    if (!L) return;
-    L.dead = g || null;
-    const p = $("#pending");
-    if (p) p.textContent = L.dead || "";
+    if (!L || L.phase !== "answer" || e.isComposing) return;
+    if (["Shift", "Alt", "AltGraph", "Control", "Meta", "CapsLock"].includes(e.key)) return;
+    const inp = e.target;
+    if (L.pendingAt != null) {
+      const k = e.key, mapped = UMLAUT[k] || (k === "s" || k === "S" ? "ß" : null);
+      if (mapped && !e.ctrlKey && !e.metaKey) { e.preventDefault(); const at = L.pendingAt; L.pendingAt = null; inp.setRangeText(mapped, at, at + 1, "end"); fireInput(inp); return; }
+      if (k === '"') { e.preventDefault(); L.pendingAt = null; inp.setSelectionRange(inp.selectionEnd, inp.selectionEnd); return; } // "" keeps a real ¨
+      if (k === "Escape" || k === "Backspace") { e.preventDefault(); dropPending(); return; }
+      dropPending(); // any other key cancels the accent, then does its normal job
+      return;
+    }
+    if (e.key === '"' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      const s0 = inp.selectionStart;
+      if (inp.value.length - (inp.selectionEnd - s0) + 1 > inp.maxLength) return;
+      inp.setRangeText("¨", s0, inp.selectionEnd, "select"); fireInput(inp);
+      L.pendingAt = s0;
+    }
   }
 
-  function onKey(e) { // physical keyboard (computers): same behaviour as the on-screen one
+  function press(ch) { // the on-screen keys
+    const L = state.lesson, inp = answerInput();
+    if (!L || !inp || L.phase !== "answer" || L.modal) return;
+    if (ch === "⇧") { L.shift = !L.shift; refreshKeys(); return; }
+    dropPending();
+    if (ch === "⌫") backspaceAt(inp);
+    else {
+      insertText(inp, L.shift && hasCase(ch) ? ch.toUpperCase() : ch);
+      if (L.shift) { L.shift = false; refreshKeys(); } // shift capitalizes one letter, then switches off
+    }
+    inp.focus({ preventScroll: true });
+  }
+
+  function onKey(e) { // page-level keys: Enter checks / continues; typing anywhere goes to the field
     const L = state.lesson;
-    const altGr = e.ctrlKey && e.altKey; // Windows reports AltGr as Ctrl+Alt
-    if (!L || L.modal || e.metaKey || (e.ctrlKey && !altGr)) return;
+    if (!L || L.modal) return;
     if (e.key === "Enter") {
-      e.preventDefault(); setDead(null);
-      if (L.phase === "answer") { if (L.typed.trim()) check(); }
+      if (e.metaKey || e.ctrlKey) return;
+      e.preventDefault(); dropPending();
+      const inp = answerInput();
+      if (L.phase === "answer") { if (inp && inp.value.trim()) check(); }
       else if (L.phase === "feedback") next();
       return;
     }
     if (L.phase !== "answer") return;
-    if (["Shift", "Alt", "AltGraph", "Control", "Meta", "CapsLock"].includes(e.key)) return; // modifiers keep a pending accent
-    if (e.key === "Escape") { setDead(null); return; }
-    if (e.key === "Backspace") { e.preventDefault(); if (L.dead) setDead(null); else press("⌫"); return; }
-    if (e.key === "Dead" || e.key === '"') { // start of an accent (US-International dead key, Mac Option+U, or a plain " key)
-      if (e.key === '"') e.preventDefault();
-      setDead(e.key === '"' ? "¨" : deadGlyph(e));
-      return;
-    }
-    if (L.dead) {
-      const d = L.dead; setDead(null);
-      if (d === "¨" && UMLAUT[e.key]) { e.preventDefault(); press(UMLAUT[e.key]); return; }
-      if (d === "¨" && (e.key === "s" || e.key === "S")) { e.preventDefault(); press("ß"); return; }
-      if (d === "´" && e.key === " ") { e.preventDefault(); press("'"); return; } // dead apostrophe + space = '
-      // anything else: the OS may already have composed it (ä ö ü ß) or it's a normal key: handled below
-    }
-    if (e.key.length === 1 && /[a-zA-ZäöüÄÖÜß' ]/.test(e.key)) { e.preventDefault(); press(e.key); }
+    const inp = answerInput();
+    if (inp && document.activeElement !== inp && !e.ctrlKey && !e.metaKey && (e.key.length === 1 || e.key === "Backspace" || e.key === "Dead")) inp.focus({ preventScroll: true });
   }
 
   function record(q, ok) {
     const bucket = q.kind === "word" ? state.progress.data.words : state.progress.data.grammar;
     const s = bucket[q.id] || (bucket[q.id] = { r: 0, w: 0, last: null });
-    if (ok) { s.r++; s.last = true; } else { s.w++; s.last = false; }
+    let v = stOf(s);
+    if (ok) {
+      s.r++; s.last = true;
+      if (q.kind === "word") v = q.dir === "en-de" ? 2 : Math.max(v, 1); // wrote the German = known; translated to English = in progress
+      else v = Math.min(2, v + 1); // sentence: first right = in progress, second right = known
+    } else {
+      s.w++; s.last = false;
+      if (v === 2) v = 1; // missing something you "knew" (green) puts it back to in progress (orange)
+    }
+    s.st = v;
     saveProgress();
   }
 
@@ -642,8 +699,11 @@
 
   function check() {
     const L = state.lesson, q = L.qs[L.i];
-    if (L.phase !== "answer" || !L.typed.trim()) return;
-    setDead(null);
+    const field = answerInput();
+    if (L.phase !== "answer" || !field) return;
+    dropPending(); L.typed = field.value;
+    if (!L.typed.trim()) return;
+    field.readOnly = true; field.blur(); // locked once checked
     const ok = isCorrect(q, L.typed);
     L.phase = "feedback";
     L.results.push({ q, ok, typed: L.typed });

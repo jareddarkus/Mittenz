@@ -1,6 +1,6 @@
 /* Mittenz content: German A1.
  * Add words/topics here; the app picks them up automatically.
- * Word entry: [german (nouns WITH article), [english answers; first one is shown], [optional extra German answers]]
+ * Word entry: [german (nouns WITH article), [english answers; first one is shown], [optional extra German answers], {optional id: old id}]
  * Never change an existing word's id (it comes from the German text): saved progress is keyed by it.
  */
 (function () {
@@ -9,8 +9,8 @@
 
   const topic = (id, name, de, icon, words) => ({
     id, name, de, icon,
-    words: words.map(([german, en, alt]) => ({
-      id: id + ":" + slug(german),
+    words: words.map(([german, en, alt, o]) => ({
+      id: (o && o.id) || id + ":" + slug(german), // o.id = the old id of a word that moved topics (keeps saved progress)
       de: german,
       en,
       alt: alt || [],
@@ -67,17 +67,41 @@
       ["orange", ["orange"]],
       ["rosa", ["pink"]],
     ]),
-    topic("food", "Food & drink", "Essen & Trinken", "🍎", [
+    topic("fruits", "Fruits", "Obst", "🍓", [
+      ["der Apfel", ["apple"], [], { id: "food:der-apfel" }],
+      ["die Banane", ["banana"]],
+      ["die Orange", ["orange"]],
+      ["die Birne", ["pear"]],
+      ["die Erdbeere", ["strawberry"]],
+      ["die Traube", ["grape"]],
+      ["die Zitrone", ["lemon"]],
+      ["die Kirsche", ["cherry"]],
+      ["der Pfirsich", ["peach"]],
+      ["die Ananas", ["pineapple"]],
+    ]),
+    topic("food", "Food", "Essen", "🍝", [
       ["das Brot", ["bread"]],
-      ["der Apfel", ["apple"]],
-      ["das Wasser", ["water"]],
-      ["die Milch", ["milk"]],
-      ["der Kaffee", ["coffee"]],
       ["der Käse", ["cheese"]],
       ["das Ei", ["egg"]],
       ["der Reis", ["rice"]],
       ["die Suppe", ["soup"]],
       ["der Kuchen", ["cake"]],
+      ["das Fleisch", ["meat"]],
+      ["die Kartoffel", ["potato"]],
+      ["die Nudeln", ["noodles", "pasta"]],
+      ["der Salat", ["salad"]],
+    ]),
+    topic("drinks", "Drinks", "Getränke", "🥤", [
+      ["das Wasser", ["water"], [], { id: "food:das-wasser" }],
+      ["die Milch", ["milk"], [], { id: "food:die-milch" }],
+      ["der Kaffee", ["coffee"], [], { id: "food:der-kaffee" }],
+      ["der Tee", ["tea"]],
+      ["der Saft", ["juice"]],
+      ["das Bier", ["beer"]],
+      ["der Wein", ["wine"]],
+      ["die Cola", ["cola", "coke"], ["das Cola"]],
+      ["die Limonade", ["lemonade"]],
+      ["das Mineralwasser", ["mineral water", "sparkling water"]],
     ]),
   ];
 
