@@ -1,35 +1,36 @@
-# Piper: how Mittenz gets its German voice
+# Mittenz voice: how the German audio is made
 
-**Piper** is a free program that turns text into spoken audio, offline, on your own computer. We use it ONCE per word or
-sentence to make an MP3. The MP3s live in `assets/audio/` and are served with the app, so every phone hears exactly the
-same natural voice, with no server and no cost. (Only a text that has no MP3 falls back to the phone's own voice.)
+Every German word and sentence in the app has a pre-generated MP3 in `assets/audio/` (listed in `manifest.json`).
+The app plays these first; only a text with no MP3 falls back to the phone's own voice. No server, no cost while
+learning: the MP3s are made once, here, and served with the app.
 
-Voice in use: **ramona (German, female, higher pitch)**. Piper voices list and samples:
-https://huggingface.co/rhasspy/piper-voices/tree/v1.0.0/de/de_DE (open a voice folder > `samples` to listen).
+**Voice in use:** Microsoft neural German female voice `de-DE-KatjaNeural`, made with the free `edge-tts` Python package
+(no account or key), slightly faster (+6%) and brighter (+4Hz) so she sounds cheerful. It needs internet only while
+generating. (Unofficial route to the same voices Microsoft sells as Azure Speech; for a commercial app switch to Azure Speech
+with a key.)
+We first tried **Piper** (free, offline, `--engine piper`): its German female voices were flat, "sleepy" and mispronounced
+words, so it is only kept as a fallback.
 
 ## The one rule
 Every time German text is added or changed in `data.js` (a word, a sentence, a grammar exercise) run:
 
     python3 tools/make_audio.py
 
-It makes MP3s only for what is missing (takes seconds), deletes MP3s nobody uses any more and rewrites
-`assets/audio/manifest.json`. Then commit `assets/audio/` together with `data.js`.
+It makes MP3s only for what is missing (a couple of seconds per clip), deletes MP3s nobody uses any more and rewrites
+`assets/audio/manifest.json`. Commit `assets/audio/` together with `data.js`.
 Before pushing: `python3 tools/make_audio.py --check` must say `ok` (it fails if some text has no MP3).
-If a NEW kind of text gets a speaker button in the app, add it to `tools/export_texts.js` too (that file lists what is
-spoken).
+If a NEW kind of text gets a speaker button in the app, add it to `tools/export_texts.js` too (that file lists what is spoken).
 
-## Set it up on a new computer (once)
+## Set it up on a computer (once)
 1. Install Python 3, Node.js and ffmpeg.
-2. `pip install piper-tts lameenc numpy`
-3. Nothing else: the first run downloads the voice (about 60 MB) from Hugging Face into `~/.cache/mittenz-piper`.
+2. `pip install edge-tts`
+3. (Claude cloud environment only) `export SSL_CERT_FILE=/root/.ccr/ca-bundle.crt`
 
 ## Try it yourself
-- Hear any text: `python3 tools/make_audio.py --say "Der Pfirsich ist süß"` then open `say.wav`.
-- Another voice: `python3 tools/make_audio.py --voice de_DE-kerstin-low --force` (regenerates everything; voices:
-  `de_DE-thorsten-high` is male, `de_DE-ramona-low` / `de_DE-kerstin-low` are female).
-  To keep a new voice permanently, change `DEFAULT_VOICE` in `tools/make_audio.py`.
-- Speak slower or faster: change `LENGTH_SCALE` in `tools/make_audio.py` (1.1 = a bit slower, 1.0 = normal) and run with `--force`.
-
-## Why not plain `piper` on the command line?
-Piper's German voices drop the "ch" sound (Pfirsich, ich, Milch) because of a character-encoding detail. `make_audio.py`
-fixes it (look for "NFC" in the file). Always make audio with `make_audio.py`, not with the bare `piper` command.
+- Hear any text: `python3 tools/make_audio.py --say "Der Pfirsich ist süß"` then open `say.mp3`.
+- Happier or calmer: `--rate +10% --pitch +6Hz` (livelier) or `--rate -5% --pitch +0Hz` (calmer), then add `--force`
+  to regenerate everything. To keep it, change `DEFAULT_RATE` / `DEFAULT_PITCH` in `tools/make_audio.py`.
+- Another voice: `--voice de-DE-ChristophNeural` (male), `de-AT-IngridNeural`, `de-CH-LeniNeural`, ... (list them with
+  `python3 -c "import asyncio,edge_tts;print([v['ShortName'] for v in asyncio.run(edge_tts.list_voices()) if v['Locale'].startswith('de')])"`).
+- Offline Piper voice: `--engine piper --voice de_DE-ramona-low` (`pip install piper-tts lameenc numpy`; samples:
+  https://huggingface.co/rhasspy/piper-voices/tree/v1.0.0/de/de_DE).
