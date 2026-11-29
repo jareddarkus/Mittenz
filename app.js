@@ -236,7 +236,7 @@
   const render = (html) => { app.classList.remove("with-side"); app.innerHTML = html; };
   // One nav element: a bottom bar on phones, a left sidebar (with logo + labels) on wide screens.
   const tabbar = (active) =>
-    `<nav class="tabbar"><div class="side-brand"><a class="side-logo" href="#/words" aria-label="Mittenz">mittenz</a><span class="side-ver">v${esc(VERSION)}</span></div>${[["words", "Words", I.words], ["grammar", "Grammar", I.pencil], ["social", "Social", I.people], ["profile", "Profile", I.user]]
+    `<nav class="tabbar"><div class="side-brand"><a class="side-logo" href="#/words" aria-label="Mittenz">mittenz</a><span class="side-ver">v${esc(VERSION)}</span></div>${[["words", "Vocabulary", I.words], ["grammar", "Grammar", I.pencil], ["social", "Social", I.people], ["profile", "Profile", I.user]]
       .map(([k, label, icon]) => { const n = k === "social" ? social().badgeCount() : 0; return `<a class="tab ${active === k ? "active" : ""}" data-tab="${k}" href="#/${k}" aria-label="${label}">${icon}<span class="tab-label">${label}</span>${n ? `<span class="badge">${n > 9 ? "9+" : n}</span>` : ""}</a>`; }).join("")}</nav>`;
   const head = (title, back, eyebrow) => `<div class="page-head">${back ? `<a class="back" href="${back}" aria-label="Back">${I.back}</a>` : ""}<div class="page-titles">${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ""}<h1>${esc(title)}</h1></div></div>`;
   // The nav (sidebar / bottom bar) is never rebuilt or moved between tab screens: only the content area is swapped,
@@ -338,7 +338,7 @@
   }
 
   /* ---------- tabs: Words and Grammar. Each shows its topics; every topic has Review + Exam ---------- */
-  const SECTIONS = { words: { title: "Words" }, grammar: { title: "Grammar" } };
+  const SECTIONS = { words: { title: "Vocabulary" }, grammar: { title: "Grammar" } };
 
   // Grammar progress = sentences you got right the last time you saw them.
   const gramCounts = (t) => tally(t.exercises.map((e) => e.id), gramSt);
@@ -400,7 +400,7 @@
     if (!t) return go("words", true);
     const c = counts(t);
     prefetchClips(t.words.map((w) => w.de));
-    tabScreen("words", `${head(t.name, "#/words", "Words · Review")}
+    tabScreen("words", `${head(t.name, "#/words", "Vocabulary · Review")}
       <div class="summary">${pbar(c)}</div>
       ${wordTable(t)}
       <div class="legend"><span class="known"><span class="dot"></span>known</span><span class="prog"><span class="dot"></span>in progress</span><span><span class="dot"></span>not learned yet</span></div>
@@ -689,7 +689,7 @@
       body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big sentence">${esc(pre)}<span class="blank" id="blank"><input id="answer" class="answer-input blank-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></span>${esc(post)}</div></div>
         <p class="hint">${esc(q.hint)}</p>${lessonExtras(q)}`;
     } else {
-      title = q.dir === "de-en" ? "Write this in English" : 'Write this in <span class="lang-de">German</span>';
+      title = q.dir === "de-en" ? 'Write this in <span class="lang-en">English</span>' : 'Write this in <span class="lang-de">German</span>';
       body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big${q.dir === "de-en" && voiceOk(q.prompt) ? " with-speak" : ""}"><span>${esc(q.prompt)}</span>${q.dir === "de-en" ? speakBtn(q.prompt) : ""}</div></div>
         ${q.noun && q.dir === "en-de" ? '<p class="hint">Include the article: der, die or das</p>' : ""}
         <div class="answer-box" id="box"><input id="answer" class="answer-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></div>${lessonExtras(q)}`;

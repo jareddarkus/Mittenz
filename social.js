@@ -81,7 +81,7 @@ window.MITTENZ_SOCIAL = function (c) {
   function attach(p) {
     const m = p.meta;
     if (!m) return "";
-    if (p.kind === "achievement") return `<div class="ach"><span class="ach-ico">${esc(m.icon || "🏆")}</span><div><b>Topic complete!</b><span>${esc(m.name)} · ${m.kind === "grammar" ? "Grammar" : "Words"} · ${m.total}/${m.total}</span></div></div>`;
+    if (p.kind === "achievement") return `<div class="ach"><span class="ach-ico">${esc(m.icon || "🏆")}</span><div><b>Topic complete!</b><span>${esc(m.name)} · ${m.kind === "grammar" ? "Grammar" : "Vocabulary"} · ${m.total}/${m.total}</span></div></div>`;
     if (p.kind === "progress") return `<div class="prog-card"><div class="chips"><span>⭐ ${m.xp} XP</span><span>🔥 ${plural(m.streak, "day")}</span><span>✓ ${m.known}/${m.total} known</span></div>
       ${(m.topics || []).map((t) => `<div class="mini-t"><span>${esc(t.icon)} ${esc(t.name)}</span>${pbar({ known: t.known, prog: t.prog, total: t.total })}</div>`).join("")}</div>`;
     return "";
@@ -215,7 +215,7 @@ window.MITTENZ_SOCIAL = function (c) {
       soc().innerHTML = `<div class="u-head">${avatar(u, "xl")}<h2>@${esc(u.username)}</h2><p class="muted">${plural(u.friendCount || 0, "friend")}</p>
         ${fr || self ? `<div class="chips"><span>⭐ ${u.xp} XP</span><span>🔥 ${plural(u.streak, "day")}</span></div>` : ""}</div>
         <div class="u-action">${action}</div>
-        ${fr || self ? sec("Words", D.vocab, (t) => tl(ids(t.words), u.data.words)) + sec("Grammar", D.grammar, (t) => tl(ids(t.exercises), u.data.grammar))
+        ${fr || self ? sec("Vocabulary", D.vocab, (t) => tl(ids(t.words), u.data.words)) + sec("Grammar", D.grammar, (t) => tl(ids(t.exercises), u.data.grammar))
           : '<p class="soc-note center-text">Become friends to see how they are doing in each topic.</p>'}`;
     } catch (e) { if (my === rid && soc()) soc().innerHTML = failed(e.status === 404 ? "No one with that username." : e.message); }
   }

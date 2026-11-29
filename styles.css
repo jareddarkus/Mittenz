@@ -196,7 +196,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 .progress .fill::after { content: ""; position: absolute; left: 8px; right: 8px; top: 4px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.35); }
 .lesson-body { flex: 1; overflow-y: auto; padding: 14px 20px; }
 .lesson-title { font-size: 25px; font-weight: 900; color: var(--strong); margin-bottom: 18px; }
-.lesson-title .lang-de { color: var(--blue); }
+.lesson-title .lang-de, .lesson-title .lang-en { color: var(--blue); }
 .hint { color: var(--muted); font-size: 15px; margin: 12px 4px 0; }
 .sentence { font-size: 23px; }
 .blank { display: inline-block; min-width: 72px; margin: 0 4px; padding: 0 6px; border-bottom: 3px solid var(--line); text-align: center; color: var(--blue-t); }
