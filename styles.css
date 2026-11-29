@@ -657,3 +657,25 @@ html { scroll-padding-bottom: calc(var(--tab-h) + 28px); }
   .toast { bottom: 32px; }
   .soc-nav a { font-size: 14px; padding: 11px 4px; }
 }
+
+/* On-screen keyboard: touch-action none = the phone delivers every tap to the key at once (no double-tap / scroll
+   guessing between fast taps), and the keys' repaints stay inside the keyboard. */
+.kb, .chars { touch-action: none; contain: layout style; }
+.key { touch-action: none; position: relative; }
+/* no dead zones: each key's touch area reaches halfway into the gaps around it, so a finger always lands on a key */
+.key::after { content: ""; position: absolute; top: -5.5px; bottom: -5.5px; left: -4.5px; right: -4.5px; } /* offsets are from the padding box, inside the 2px border: 3px above/below and 2px beside the key */
+.answer-box { contain: layout style; }
+
+/* Phone keyboard: the answer field uses the phone's own keyboard; the lesson sits above it */
+.chars { display: flex; }
+.lesson.kb-open { position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); max-width: 520px; margin: 0 auto; z-index: 2; background: var(--bg); }
+.lesson.kb-open .lesson-title { font-size: 22px; margin-bottom: 8px; }
+.lesson.kb-open .mascot.md { width: 68px; height: 68px; }
+.lesson.kb-open .chars { margin-top: 12px; }
+.lesson.kb-open .lesson-bottom { padding-bottom: 10px; }
+.answer-box.ok .answer-input, .answer-box.no .answer-input, .blank.ok .answer-input, .blank.no .answer-input { caret-color: transparent; }
+.lesson.kb-open .lesson-top { padding-top: 8px; padding-bottom: 2px; }
+.lesson.kb-open .lesson-body { padding-top: 4px; padding-bottom: 4px; }
+.lesson.kb-open .chars .key { height: 42px; }
+.lesson.kb-open .lesson-bottom { padding-top: 6px; }
+.lesson.kb-open .hint { margin: 4px 0 0; }

@@ -177,6 +177,28 @@
   }));
   let badgeAt = 0;
 
+  /* ---------- the phone's own keyboard: keep the lesson above it ----------
+     When the keyboard opens, the lesson is pinned to the visible area (visualViewport) so Check / Continue stay in view. */
+  const vv = window.visualViewport;
+  function syncViewport() {
+    if (!vv) return;
+    const root = document.documentElement, open = !finePointer() && vv.height < window.innerHeight - 120;
+    root.style.setProperty("--vvh", vv.height + "px"); root.style.setProperty("--vvt", vv.offsetTop + "px");
+    const l = $(".lesson"); if (l) l.classList.toggle("kb-open", open);
+  }
+  if (vv) { vv.addEventListener("resize", syncViewport); vv.addEventListener("scroll", syncViewport); }
+  // Phones only show the keyboard for a focus that happens inside a tap. Starting an exam is a link (the exam appears a
+  // moment later), so a hidden field takes the focus during the tap and the real answer field takes over from it.
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest('a[href*="exams/play"]');
+    if (!a || finePointer() || $("#kbprime")) return;
+    const t = document.createElement("input");
+    t.id = "kbprime"; t.setAttribute("aria-hidden", "true"); t.tabIndex = -1; t.autocapitalize = "off"; t.autocomplete = "off"; t.spellcheck = false;
+    t.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;pointer-events:none";
+    document.body.appendChild(t); t.focus({ preventScroll: true });
+    setTimeout(() => t.remove(), 2000);
+  }, true);
+
   /* ---------- router ---------- */
   function go(path, replace) {
     const h = "#/" + path;
@@ -628,15 +650,14 @@
     if (k === " ") return `<button class="key key-space" type="button" tabindex="-1" data-k=" ">space</button>`;
     return `<button class="key" type="button" tabindex="-1" data-k="${k}">${k}</button>`;
   };
-  const keyboardHTML = (lang) => `<div class="kb" id="kb" style="--n:${KEYBOARDS[lang].n}">${KEYBOARDS[lang].rows.map((r) => `<div class="kb-row">${r.map(keyHTML).join("")}</div>`).join("")}</div>`;
   // On computers (mouse + real keyboard) the big on-screen keyboard is hidden; these extras take its place:
   // a small bar for ⇧ ä ö ü ß (German questions only) and a reminder that Enter checks the answer.
   const finePointer = () => !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
   const lessonExtras = (q) => {
-    if (!finePointer()) return "";
-    const german = !(q.kind === "word" && q.dir === "de-en");
-    return (german ? `<div class="chars">${["⇧", "ä", "ö", "ü", "ß"].map(keyHTML).join("")}</div>` : "") +
-      `<p class="enter-hint">Press Enter to check.${german ? ' For umlauts press <kbd>"</kbd> then <b>a</b>, <b>o</b> or <b>u</b> (and <b>s</b> for ß).' : ""}</p>`;
+    // The phone / computer keyboard does the typing. German questions get a small ä ö ü ß bar (plus ⇧ on computers).
+    const german = !(q.kind === "word" && q.dir === "de-en"), fine = finePointer();
+    return (german ? `<div class="chars">${(fine ? ["⇧", "ä", "ö", "ü", "ß"] : ["ä", "ö", "ü", "ß"]).map(keyHTML).join("")}</div>` : "") +
+      (fine ? `<p class="enter-hint">Press Enter to check.${german ? ' For umlauts press <kbd>"</kbd> then <b>a</b>, <b>o</b> or <b>u</b> (and <b>s</b> for ß).' : ""}</p>` : "");
   };
   const hasCase = (c) => c.length === 1 && c !== "ß" && c.toLowerCase() !== c.toUpperCase();
   function refreshKeys() {
@@ -658,18 +679,18 @@
     if (q.kind === "gram") {
       const [pre, post] = q.text.split("___");
       title = "Fill in the blank";
-      body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big sentence">${esc(pre)}<span class="blank" id="blank"><input id="answer" class="answer-input blank-input" type="text" inputmode="none" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></span>${esc(post)}</div></div>
+      body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big sentence">${esc(pre)}<span class="blank" id="blank"><input id="answer" class="answer-input blank-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></span>${esc(post)}</div></div>
         <p class="hint">${esc(q.hint)}</p>${lessonExtras(q)}`;
     } else {
       title = q.dir === "de-en" ? "Write this in English" : 'Write this in <span class="lang-de">German</span>';
       body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big${q.dir === "de-en" && voiceOk(q.prompt) ? " with-speak" : ""}"><span>${esc(q.prompt)}</span>${q.dir === "de-en" ? speakBtn(q.prompt) : ""}</div></div>
         ${q.noun && q.dir === "en-de" ? '<p class="hint">Include the article: der, die or das</p>' : ""}
-        <div class="answer-box" id="box"><input id="answer" class="answer-input" type="text" inputmode="none" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></div>${lessonExtras(q)}`;
+        <div class="answer-box" id="box"><input id="answer" class="answer-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></div>${lessonExtras(q)}`;
     }
     render(`<div class="lesson${L.i === 0 ? " enter" : ""}">
       <header class="lesson-top"><button class="x" id="quit" type="button" aria-label="Quit">${I.close}</button><div class="progress"><div class="fill" style="width:${prevPct}%"></div></div></header>
       <main class="lesson-body"><h2 class="lesson-title">${title}</h2>${body}</main>
-      <footer class="lesson-bottom" id="bottom"><button class="btn btn-green" id="check" type="button" disabled>Check</button>${keyboardHTML(q.kind === "word" && q.dir === "de-en" ? "en" : "de")}</footer></div>`);
+      <footer class="lesson-bottom" id="bottom"><button class="btn btn-green" id="check" type="button" disabled>Check</button></footer></div>`);
     L.shift = false;
     speechId++; stopSpeech(); // a new question: stop reading the last one
     const reads = q.kind === "word" && q.dir === "de-en" && willSpeak(q.prompt);
@@ -681,11 +702,15 @@
     bindKeyboard();
     const inp = answerInput();
     inp.addEventListener("input", syncAnswer);
+    inp.addEventListener("beforeinput", (e) => { if (state.lesson && state.lesson.phase !== "answer") e.preventDefault(); }); // locked after checking, but still focused
     inp.addEventListener("keydown", onAnswerKey);
     inp.addEventListener("blur", dropPending);
     L.pendingAt = null;
     syncAnswer();
+    inp.lang = q.kind === "word" && q.dir === "de-en" ? "en" : "de";
     inp.focus({ preventScroll: true });
+    const prime = $("#kbprime"); if (prime) prime.remove();
+    syncViewport();
   }
 
   let repeatTimer = null;
@@ -693,8 +718,18 @@
     const kb = $(".lesson"); // covers the on-screen keyboard and the ä ö ü ß bar
     const stop = () => { clearTimeout(repeatTimer); $$(".key.down").forEach((k) => k.classList.remove("down")); };
     kb.addEventListener("pointerdown", (e) => {
-      const key = e.target.closest(".key");
-      if (!key) return;
+      if (e.target.closest("#check, #next, .speak")) { e.preventDefault(); return; } // tapping them must not take the focus (and the phone keyboard) away from the field
+      let key = e.target.closest(".key");
+      if (!key) { // between keys / at the keyboard's edge: the nearest key gets the tap (no dead zones)
+        const area = e.target.closest(".kb, .chars");
+        if (!area) return;
+        let best = 14; // only taps within 14px of a key count
+        $$(".key", area).forEach((k) => {
+          const r = k.getBoundingClientRect(), dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right), dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom), d = Math.hypot(dx, dy);
+          if (d < best) { best = d; key = k; }
+        });
+        if (!key) return;
+      }
       e.preventDefault(); // never focus anything: the system keyboard must not appear
       key.classList.add("down");
       press(key.dataset.k);
@@ -752,7 +787,7 @@
   }
   function onAnswerKey(e) {
     const L = state.lesson;
-    if (!L || L.phase !== "answer" || e.isComposing) return;
+    if (!L || L.phase !== "answer" || e.isComposing || !finePointer()) return; // the " + a/o/u shortcut is for computers; phones use their own keyboard
     if (["Shift", "Alt", "AltGraph", "Control", "Meta", "CapsLock"].includes(e.key)) return;
     const inp = e.target;
     if (L.pendingAt != null) {
@@ -852,7 +887,7 @@
     if (L.phase !== "answer" || !field) return;
     dropPending(); L.typed = field.value;
     if (!L.typed.trim()) return;
-    field.readOnly = true; field.blur(); // locked once checked
+    if (finePointer()) { field.readOnly = true; field.blur(); } // locked once checked (on phones the field keeps focus so the keyboard stays up; see beforeinput)
     const ok = isCorrect(q, L.typed);
     play(ok ? "right" : "wrong");
     L.phase = "feedback";
