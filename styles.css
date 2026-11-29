@@ -274,3 +274,103 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 .eyebrow { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--blue-t); font-weight: 800; margin-bottom: 2px; }
 .card.big { padding: 20px 18px; }
 .card.big .mascot { width: 72px; height: 72px; }
+
+/* =====================================================================
+   Motion: soft, smooth, ease-out. Mostly opacity/transform (cheap, no jank).
+   Animations use fill-mode "backwards" so they never fight :active press states.
+   ===================================================================== */
+:root { --ease: cubic-bezier(0.22, 1, 0.36, 1); }
+
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes fadeOut { to { opacity: 0; } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(22px); } }
+@keyframes slideIn { from { opacity: 0; transform: translateX(26px); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.7); } }
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes barIn { from { opacity: 0; transform: translate(-50%, 18px); } }
+@keyframes sheetIn { from { transform: translateY(46px); opacity: 0.4; } }
+@keyframes sheetOut { to { transform: translateY(46px); opacity: 0.4; } }
+@keyframes tick { 0% { transform: scale(0.96); } 50% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@keyframes jump { 0% { transform: translateY(0); } 30% { transform: translateY(-16px) scale(1.06); } 62% { transform: translateY(0) scale(0.97); } 100% { transform: translateY(0) scale(1); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+
+/* Smooth state changes (hover, press, enabled/disabled, selected, theme) */
+.btn { transition: transform 0.14s var(--ease), box-shadow 0.14s var(--ease), background-color 0.25s var(--ease), color 0.25s var(--ease), filter 0.2s; }
+.card { transition: transform 0.16s var(--ease), box-shadow 0.16s var(--ease), border-color 0.2s; }
+.lang-card, .seg button { transition: transform 0.14s var(--ease), box-shadow 0.14s var(--ease), background-color 0.25s var(--ease), border-color 0.25s var(--ease), color 0.25s var(--ease); }
+.lang-card:active { transform: translateY(4px); box-shadow: 0 0 0 var(--line); }
+.tab { transition: background-color 0.25s var(--ease), border-color 0.25s var(--ease), color 0.25s var(--ease), transform 0.14s var(--ease); }
+.tab:active { transform: scale(0.94); }
+.tab svg { transition: transform 0.3s var(--ease); }
+.tab.active svg { transform: scale(1.08); }
+.key { transition: transform 0.08s var(--ease), box-shadow 0.08s var(--ease), background-color 0.15s, border-color 0.15s; }
+.x, .back { transition: transform 0.14s var(--ease), color 0.2s; }
+.x:active, .back:active { transform: scale(0.88); }
+.progress .fill { transition: width 0.6s var(--ease); }
+.bar .fill { transition: width 0.6s var(--ease); transform-origin: left center; }
+.lesson-bottom { transition: background-color 0.3s var(--ease); }
+.answer-box, .blank { transition: color 0.2s ease-out, border-color 0.2s ease-out; }
+.known .dot, .dot { transition: background-color 0.3s var(--ease); }
+.word-table tr.known td.de { transition: color 0.3s var(--ease); }
+html.theme-anim, html.theme-anim * { transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease !important; }
+
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { filter: brightness(1.05); }
+  .card:hover, .lang-card:hover { transform: translateY(-2px); }
+  .card:active, .lang-card:active { transform: translateY(4px); }
+  .key:hover:not(.down) { background: var(--soft); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* screens: content eases up, one item after another */
+  .screen > *:not(.bottom-bar) { animation: fadeUp 0.5s var(--ease) backwards; }
+  .screen > *:nth-child(2) { animation-delay: 0.05s; }
+  .screen > *:nth-child(3) { animation-delay: 0.1s; }
+  .screen > *:nth-child(4) { animation-delay: 0.15s; }
+  .screen > *:nth-child(5) { animation-delay: 0.2s; }
+  .screen > *:nth-child(6) { animation-delay: 0.25s; }
+  .screen > *:nth-child(7) { animation-delay: 0.3s; }
+  .screen > *:nth-child(8) { animation-delay: 0.35s; }
+  .screen > *:nth-child(n + 9) { animation-delay: 0.4s; }
+  .screen > .bottom-bar { animation: barIn 0.5s var(--ease) 0.15s backwards; }
+  .tabbar.enter { animation: barIn 0.45s var(--ease) backwards; }
+  .tab.pop svg { animation: tick 0.4s var(--ease); }
+
+  /* word table rows */
+  .word-table tbody tr { animation: fadeUp 0.45s var(--ease) backwards; }
+  .word-table tbody tr:nth-child(1) { animation-delay: 0.08s; } .word-table tbody tr:nth-child(2) { animation-delay: 0.11s; }
+  .word-table tbody tr:nth-child(3) { animation-delay: 0.14s; } .word-table tbody tr:nth-child(4) { animation-delay: 0.17s; }
+  .word-table tbody tr:nth-child(5) { animation-delay: 0.2s; } .word-table tbody tr:nth-child(6) { animation-delay: 0.23s; }
+  .word-table tbody tr:nth-child(7) { animation-delay: 0.26s; } .word-table tbody tr:nth-child(8) { animation-delay: 0.29s; }
+  .word-table tbody tr:nth-child(9) { animation-delay: 0.32s; } .word-table tbody tr:nth-child(10) { animation-delay: 0.35s; }
+  .bar .fill { animation: grow 0.9s var(--ease) 0.2s backwards; }
+
+  /* exam: the lesson fades in once; each question slides in from the right */
+  .lesson.enter { animation: fadeIn 0.3s ease-out backwards; }
+  .lesson-body > * { animation: slideIn 0.4s var(--ease) backwards; }
+  .lesson-body > :nth-child(2) { animation-delay: 0.04s; }
+  .lesson-body > :nth-child(3) { animation-delay: 0.08s; }
+  .lesson-body > :nth-child(4) { animation-delay: 0.12s; }
+  .fb { animation: rise 0.35s var(--ease) backwards; }
+  .btn.pop { animation: tick 0.35s var(--ease); }
+  .mascot.jump { animation: jump 0.55s var(--ease); }
+  .mascot.shake, .btn.shake { animation: shake 0.4s ease-out; }
+  .answer-box.no, .blank.no { animation: shake 0.4s ease-out; }
+  .lang-card.selected .flag { animation: pop 0.4s var(--ease) backwards; }
+  .error:not(:empty) { animation: fadeUp 0.3s var(--ease) backwards; }
+
+  /* modal */
+  .modal { animation: fadeIn 0.2s ease-out backwards; }
+  .sheet { animation: sheetIn 0.34s var(--ease) backwards; }
+  .modal.out { animation: fadeOut 0.18s ease-in forwards; }
+  .modal.out .sheet { animation: sheetOut 0.18s ease-in forwards; }
+
+  /* mascot: pops in, then keeps bobbing (kept last so it wins over the generic rules above) */
+  .mascot.bob { animation: pop 0.6s var(--ease) backwards, bob 2.8s ease-in-out 0.6s infinite; }
+}
+
+/* People who ask their phone for less motion get none */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

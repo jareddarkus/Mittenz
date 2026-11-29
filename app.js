@@ -43,7 +43,13 @@
   const THEME_KEY = "mittenz_theme";
   const themeMode = () => { const m = store.get(THEME_KEY); return m === "light" || m === "dark" ? m : "system"; };
   const systemDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-  function applyTheme() {
+  let themeTimer = null;
+  function applyTheme(animate) {
+    if (animate === true) { // user changed it: fade the colors instead of snapping
+      document.documentElement.classList.add("theme-anim");
+      clearTimeout(themeTimer);
+      themeTimer = setTimeout(() => document.documentElement.classList.remove("theme-anim"), 400);
+    }
     const m = themeMode();
     const dark = m === "dark" || (m === "system" && !!systemDark && systemDark.matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -181,9 +187,24 @@
   const render = (html) => (app.innerHTML = html);
   const tabbar = (active) =>
     `<nav class="tabbar">${[["words", "Words", I.words], ["grammar", "Grammar", I.pencil], ["profile", "Profile", I.user]]
-      .map(([k, label, icon]) => `<a class="tab ${active === k ? "active" : ""}" href="#/${k}" aria-label="${label}">${icon}</a>`).join("")}</nav>`;
+      .map(([k, label, icon]) => `<a class="tab ${active === k ? "active" : ""}" data-tab="${k}" href="#/${k}" aria-label="${label}">${icon}</a>`).join("")}</nav>`;
   const head = (title, back, eyebrow) => `<div class="page-head">${back ? `<a class="back" href="${back}" aria-label="Back">${I.back}</a>` : ""}<div class="page-titles">${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ""}<h1>${esc(title)}</h1></div></div>`;
-  const tabScreen = (active, inner) => render(`<div class="screen tabs">${inner}</div>${tabbar(active)}`);
+  // The tab bar element is kept between tab screens so the highlight can glide instead of flashing.
+  function tabScreen(active, inner) {
+    const nav = $(".tabbar");
+    app.innerHTML = `<div class="screen tabs">${inner}</div>`;
+    if (nav) {
+      app.appendChild(nav);
+      $$(".tab", nav).forEach((t) => {
+        const on = t.dataset.tab === active, was = t.classList.contains("active");
+        t.classList.toggle("active", on);
+        if (on && !was) { t.classList.remove("pop"); void t.offsetWidth; t.classList.add("pop"); }
+      });
+    } else {
+      app.insertAdjacentHTML("beforeend", tabbar(active));
+      $(".tabbar").classList.add("enter");
+    }
+  }
 
   /* ---------- auth screens ---------- */
   function welcomeScreen() {
@@ -228,6 +249,7 @@
         err.textContent = ex.message;
         btn.textContent = signup ? "Create account" : "Log in";
         btn.disabled = !valid();
+        btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
       }
     });
   }
@@ -389,6 +411,8 @@
   function renderQuestion() {
     const L = state.lesson, q = L.qs[L.i];
     const pct = Math.round((L.i / L.qs.length) * 100);
+    const prevPct = L.prevPct == null ? pct : L.prevPct; // the bar starts where it was, then glides to the new value
+    L.prevPct = pct;
     let title, body;
     if (q.kind === "gram") {
       const [pre, post] = q.text.split("___");
@@ -401,11 +425,12 @@
         ${q.noun && q.dir === "en-de" ? '<p class="hint">Include the article: der, die or das</p>' : ""}
         <div class="answer-box" id="box"><span id="typed"></span><i class="caret"></i></div>`;
     }
-    render(`<div class="lesson">
-      <header class="lesson-top"><button class="x" id="quit" type="button" aria-label="Quit">${I.close}</button><div class="progress"><div class="fill" style="width:${pct}%"></div></div></header>
+    render(`<div class="lesson${L.i === 0 ? " enter" : ""}">
+      <header class="lesson-top"><button class="x" id="quit" type="button" aria-label="Quit">${I.close}</button><div class="progress"><div class="fill" style="width:${prevPct}%"></div></div></header>
       <main class="lesson-body"><h2 class="lesson-title">${title}</h2>${body}</main>
       <footer class="lesson-bottom" id="bottom"><button class="btn btn-green" id="check" type="button" disabled>Check</button>${keyboardHTML(q.kind === "word" && q.dir === "de-en" ? "en" : "de")}</footer></div>`);
     L.shift = false;
+    if (prevPct !== pct) requestAnimationFrame(() => requestAnimationFrame(() => { const f = $(".progress .fill"); if (f) f.style.width = pct + "%"; }));
     $("#quit").onclick = confirmQuit;
     $("#check").onclick = check;
     bindKeyboard();
@@ -440,7 +465,11 @@
     }
     const t = $("#typed"), c = $("#check");
     if (t) t.textContent = L.typed;
-    if (c) c.disabled = !L.typed.trim();
+    if (c) {
+      const wasDisabled = c.disabled;
+      c.disabled = !L.typed.trim();
+      if (wasDisabled && !c.disabled) { c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop"); } // Check "wakes up"
+    }
   }
 
   function onKey(e) { // physical keyboard (desktop): same behaviour as the on-screen one
@@ -491,7 +520,10 @@
     $("#next").onclick = next;
     ["#blank", "#box"].forEach((s) => $(s) && $(s).classList.add(ok ? "ok" : "no"));
     $$(".caret").forEach((c) => c.remove());
-    $("#mascot").src = `assets/mascot/${ok ? pick(["Excited1", "Excited2", "Excited3"]) : "Decisive1"}.svg`;
+    const mc = $("#mascot");
+    mc.src = `assets/mascot/${ok ? pick(["Excited1", "Excited2", "Excited3"]) : "Decisive1"}.svg`;
+    mc.classList.remove("jump", "shake"); void mc.offsetWidth;
+    mc.classList.add(ok ? "jump" : "shake"); // hops when you're right, shakes its head when not
   }
 
   function next() {
@@ -528,7 +560,7 @@
     m.innerHTML = `<div class="sheet">${mascot("Decisive1", "md")}<h3>Wait, don't go!</h3><p>Your answers so far are already saved.</p>
       <button class="btn btn-green" id="keep" type="button">Keep learning</button><button class="btn btn-ghost" id="end" type="button">End session</button></div>`;
     app.appendChild(m);
-    $("#keep").onclick = () => { L.modal = false; m.remove(); };
+    $("#keep").onclick = () => { L.modal = false; m.classList.add("out"); setTimeout(() => m.remove(), 190); };
     $("#end").onclick = () => { flushProgress(); location.hash = L.back; };
   }
 
@@ -545,7 +577,7 @@
       <button class="btn btn-white" id="logout" type="button" style="color:var(--red)">Log out</button>`);
     $$(".seg button").forEach((b) => (b.onclick = () => {
       store.set(THEME_KEY, b.dataset.theme);
-      applyTheme();
+      applyTheme(true);
       $$(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     }));
     $("#logout").onclick = async () => {
