@@ -268,3 +268,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 .seg button:active { transform: translateY(3px); box-shadow: 0 0 0 var(--line); }
 .seg button[aria-pressed="true"] { border-color: var(--blue); background: var(--blue-l); color: var(--blue-t); box-shadow: 0 3px 0 var(--blue); }
 .note { font-size: 14px; color: var(--muted); margin: 14px 2px 22px; }
+
+/* Page titles (tab name above the page title so you always know where you are) */
+.page-titles { min-width: 0; }
+.eyebrow { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--blue-t); font-weight: 800; margin-bottom: 2px; }
+.card.big { padding: 20px 18px; }
+.card.big .mascot { width: 72px; height: 72px; }

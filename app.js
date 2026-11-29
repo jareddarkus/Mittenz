@@ -30,10 +30,10 @@
     chev: '<svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
     close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-    book: '<svg viewBox="0 0 24 24"><path d="M3.5 11.2L12 4l8.5 7.2V19a1.5 1.5 0 0 1-1.5 1.5h-3.5v-5.5h-7v5.5H5A1.5 1.5 0 0 1 3.5 19z"/></svg>',
-    bolt: '<svg viewBox="0 0 24 24"><path d="M13 3L5 13h6l-1 8 8-10h-6z"/></svg>',
+    words: '<svg viewBox="0 0 24 24"><path d="M12 7.2C10.6 6 8.5 5.5 4.5 5.5v12c4 0 6.1.5 7.5 1.7 1.4-1.2 3.5-1.7 7.5-1.7v-12c-4 0-6.1.5-7.5 1.7z"/><path d="M12 7.2v12"/></svg>',
+    pencil: '<svg viewBox="0 0 24 24"><path d="M4.5 19.5l1.3-4.6 9.9-9.9a2.1 2.1 0 0 1 3 3l-9.9 9.9z"/><path d="M13.8 7l3.2 3.2"/></svg>',
     user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
-    backspace: '<svg viewBox="0 0 24 24"><path d="M9.5 5.5h10a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-10l-6-6.5z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></svg>',
+    backspace: '<svg viewBox="0 0 24 24"><path class="shape" d="M8.2 5.5h12.3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H8.2L3 12z"/><path class="cross" d="M10.5 9.5l5 5M15.5 9.5l-5 5"/></svg>',
     shift: '<svg viewBox="0 0 24 24"><path d="M12 4.5l7.5 8.5h-4.5v6h-6v-6H4.5z"/></svg>',
   };
   const mascot = (name, size = "md", extra = "", id = "") =>
@@ -163,27 +163,26 @@
     }
     if (!state.progress.data.language) return a === "language" ? languageScreen() : go("language", true);
     switch (a) {
-      case "learn":
-        if (!b) return learnHome();
-        if (b === "words") return c ? wordsTopic(c) : wordsHome();
-        if (b === "grammar") return c ? grammarTopic(c) : grammarHome();
-        break;
-      case "quiz":
-        if (!b) return quizHome();
-        if ((b === "words" || b === "grammar") && !c) return quizPick(b);
-        if ((b === "words" || b === "grammar") && c === "play" && d) return startQuiz(b, d);
+      case "words":
+      case "grammar":
+        if (!b) return hub(a);
+        if (b === "learn") return c ? (a === "words" ? wordsTopic(c) : grammarTopic(c)) : (a === "words" ? wordsLearn() : grammarLearn());
+        if (b === "exams") {
+          if (!c) return examsPick(a);
+          if (c === "play" && d) return startQuiz(a, d);
+        }
         break;
       case "profile": return profileScreen();
       case "language": return languageScreen();
     }
-    go("learn", true);
+    go("words", true);
   }
 
   const render = (html) => (app.innerHTML = html);
   const tabbar = (active) =>
-    `<nav class="tabbar">${[["learn", "Learn", I.book], ["quiz", "Quiz", I.bolt], ["profile", "Profile", I.user]]
+    `<nav class="tabbar">${[["words", "Words", I.words], ["grammar", "Grammar", I.pencil], ["profile", "Profile", I.user]]
       .map(([k, label, icon]) => `<a class="tab ${active === k ? "active" : ""}" href="#/${k}" aria-label="${label}">${icon}</a>`).join("")}</nav>`;
-  const head = (title, back) => `<div class="page-head">${back ? `<a class="back" href="${back}" aria-label="Back">${I.back}</a>` : ""}<h1>${esc(title)}</h1></div>`;
+  const head = (title, back, eyebrow) => `<div class="page-head">${back ? `<a class="back" href="${back}" aria-label="Back">${I.back}</a>` : ""}<div class="page-titles">${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ""}<h1>${esc(title)}</h1></div></div>`;
   const tabScreen = (active, inner) => render(`<div class="screen tabs">${inner}</div>${tabbar(active)}`);
 
   /* ---------- auth screens ---------- */
@@ -224,7 +223,7 @@
         state.token = res.token; store.set("mittenz_token", res.token);
         state.user = res.user;
         state.progress = normProgress((await api("/progress")).progress);
-        go(state.progress.data.language ? "learn" : "language", true);
+        go(state.progress.data.language ? "words" : "language", true);
       } catch (ex) {
         err.textContent = ex.message;
         btn.textContent = signup ? "Create account" : "Log in";
@@ -256,69 +255,77 @@
       $("#continue").disabled = true;
       state.progress.data.language = chosen;
       await flushProgress();
-      go("learn", true);
+      go("words", true);
     };
   }
 
-  /* ---------- learn ---------- */
-  function learnHome() {
-    const all = allWords(), known = all.filter((w) => isKnown(w.id)).length;
-    tabScreen("learn", `${head("Learn")}
-      <a class="card" href="#/learn/grammar">${mascot("Decisive2", "xs")}<div class="card-t"><h3>Grammar</h3><p>${D.grammar.length} topics, with notes from Mittenz</p></div>${I.chev}</a>
-      <a class="card" href="#/learn/words">${mascot("Excited2", "xs")}<div class="card-t"><h3>Words</h3><p>${known} of ${all.length} words known</p></div>${I.chev}</a>`);
+  /* ---------- tabs: Words and Grammar, each with Learn + Exams ---------- */
+  const SECTIONS = {
+    words: {
+      title: "Words",
+      learnMascot: "Excited2", examsMascot: "Excited1",
+      learnSub: () => { const all = allWords(); return `${all.filter((w) => isKnown(w.id)).length} of ${all.length} words known`; },
+      examsSub: () => "10 words: German to English, then English to German",
+    },
+    grammar: {
+      title: "Grammar",
+      learnMascot: "Decisive2", examsMascot: "Decisive3",
+      learnSub: () => `${D.grammar.length} topics, with notes from Mittenz`,
+      examsSub: () => "Fill in the blank",
+    },
+  };
+
+  function hub(kind) {
+    const S = SECTIONS[kind];
+    tabScreen(kind, `${head(S.title)}
+      <a class="card big" href="#/${kind}/learn">${mascot(S.learnMascot, "xs")}<div class="card-t"><h3>Learn</h3><p>${esc(S.learnSub())}</p></div>${I.chev}</a>
+      <a class="card big" href="#/${kind}/exams">${mascot(S.examsMascot, "xs")}<div class="card-t"><h3>Exams</h3><p>${esc(S.examsSub())}</p></div>${I.chev}</a>`);
   }
 
-  function wordsHome() {
+  function wordsLearn() {
     const all = allWords(), known = all.filter((w) => isKnown(w.id)).length;
-    tabScreen("learn", `${head("Words", "#/learn")}
+    tabScreen("words", `${head("Learn", "#/words", "Words")}
       <div class="summary"><p>${known} of ${all.length} words known</p>${bar(known, all.length)}</div>
-      ${D.vocab.map((t) => { const c = counts(t); return `<a class="card" href="#/learn/words/${t.id}"><div class="ico ${c.known === c.total ? "green" : ""}">${t.icon}</div>
+      ${D.vocab.map((t) => { const c = counts(t); return `<a class="card" href="#/words/learn/${t.id}"><div class="ico ${c.known === c.total ? "green" : ""}">${t.icon}</div>
         <div class="card-t"><h3>${esc(t.name)}</h3><p>${esc(t.de)}</p>${bar(c.known, c.total)}</div><span class="count">${c.known}/${c.total}</span></a>`; }).join("")}`);
   }
 
   function wordsTopic(id) {
     const t = D.vocab.find((x) => x.id === id);
-    if (!t) return go("learn/words", true);
+    if (!t) return go("words/learn", true);
     const c = counts(t);
-    tabScreen("learn", `${head(t.name, "#/learn/words")}
+    tabScreen("words", `${head(t.name, "#/words/learn", "Words · Learn")}
       <div class="summary"><p>${c.known} of ${c.total} words known</p>${bar(c.known, c.total)}</div>
       <table class="word-table"><thead><tr><th>German</th><th>English</th><th>Known</th></tr></thead><tbody>
       ${t.words.map((w) => `<tr class="${isKnown(w.id) ? "known" : ""}"><td class="de">${esc(w.de)}</td><td>${esc(w.en[0])}</td><td><span class="dot">${I.check}</span></td></tr>`).join("")}
       </tbody></table>
       <div class="legend"><span class="known"><span class="dot"></span>known</span><span><span class="dot"></span>not learned yet</span></div>
-      <a class="btn btn-green practice" href="#/quiz/words/play/${t.id}">Practice these words</a>`);
+      <a class="btn btn-green practice" href="#/words/exams/play/${t.id}">Practice these words</a>`);
   }
 
-  function grammarHome() {
-    tabScreen("learn", `${head("Grammar", "#/learn")}${D.grammar.map((t) => `<a class="card" href="#/learn/grammar/${t.id}"><div class="ico">${t.icon}</div>
+  function grammarLearn() {
+    tabScreen("grammar", `${head("Learn", "#/grammar", "Grammar")}${D.grammar.map((t) => `<a class="card" href="#/grammar/learn/${t.id}"><div class="ico">${t.icon}</div>
       <div class="card-t"><h3>${esc(t.name)}</h3><p>${esc(t.de)}</p></div>${I.chev}</a>`).join("")}`);
   }
 
   function grammarTopic(id) {
     const t = D.grammar.find((x) => x.id === id);
-    if (!t) return go("learn/grammar", true);
+    if (!t) return go("grammar/learn", true);
     const sec = t.sections.map((s) => {
       if (s.t === "p") return `<p class="g-p">${s.html}</p>`;
       if (s.t === "table") return `<table class="g-table"><thead><tr>${s.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${s.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
       if (s.t === "mittenz") return `<div class="mittenz-note">${mascot(s.mood, "sm")}<div class="bubble">${s.html}</div></div>`;
       return "";
     }).join("");
-    tabScreen("learn", `${head(t.name, "#/learn/grammar")}${sec}<a class="btn btn-green practice" href="#/quiz/grammar/play/${t.id}">Practice this topic</a>`);
+    tabScreen("grammar", `${head(t.name, "#/grammar/learn", "Grammar · Learn")}${sec}<a class="btn btn-green practice" href="#/grammar/exams/play/${t.id}">Practice this topic</a>`);
   }
 
-  /* ---------- quiz menus ---------- */
-  function quizHome() {
-    tabScreen("quiz", `${head("Quiz")}
-      <a class="card" href="#/quiz/words">${mascot("Excited1", "xs")}<div class="card-t"><h3>Word quiz</h3><p>10 words: German to English, then English to German</p></div>${I.chev}</a>
-      <a class="card" href="#/quiz/grammar">${mascot("Decisive3", "xs")}<div class="card-t"><h3>Grammar quiz</h3><p>Fill in the blank</p></div>${I.chev}</a>`);
-  }
-
-  function quizPick(kind) {
+  function examsPick(kind) {
     const topics = kind === "words" ? D.vocab : D.grammar;
-    tabScreen("quiz", `${head(kind === "words" ? "Word quiz" : "Grammar quiz", "#/quiz")}
+    tabScreen(kind, `${head("Exams", "#/" + kind, SECTIONS[kind].title)}
       <p class="section-label">Choose</p>
-      <a class="card" href="#/quiz/${kind}/play/all"><div class="ico green">⭐</div><div class="card-t"><h3>All topics</h3><p>A mix of everything</p></div>${I.chev}</a>
-      ${topics.map((t) => `<a class="card" href="#/quiz/${kind}/play/${t.id}"><div class="ico">${t.icon}</div><div class="card-t"><h3>${esc(t.name)}</h3><p>${esc(t.de)}</p></div>${I.chev}</a>`).join("")}`);
+      <a class="card" href="#/${kind}/exams/play/all"><div class="ico green">⭐</div><div class="card-t"><h3>All topics</h3><p>A mix of everything</p></div>${I.chev}</a>
+      ${topics.map((t) => `<a class="card" href="#/${kind}/exams/play/${t.id}"><div class="ico">${t.icon}</div><div class="card-t"><h3>${esc(t.name)}</h3><p>${esc(t.de)}</p></div>${I.chev}</a>`).join("")}`);
   }
 
   /* ---------- quiz engine ---------- */
@@ -344,8 +351,8 @@
       qs = shuffle(weightedSample(pool, (e) => weightOf(state.progress.data.grammar[e.id]), Math.min(10, pool.length)))
         .map((e) => ({ kind: "gram", id: e.id, text: e.text, hint: e.hint, answers: e.answers, display: e.answers[0] }));
     }
-    if (!qs.length) return go("quiz", true);
-    state.lesson = { qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: "#/quiz/" + kind };
+    if (!qs.length) return go(kind + "/exams", true);
+    state.lesson = { qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: "#/" + kind + "/exams" };
     window.addEventListener("keydown", onKey);
     renderQuestion();
   }

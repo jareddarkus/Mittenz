@@ -15,8 +15,10 @@ Duolingo-style language-learning app, served via GitHub Pages from `main`.
 
 ## Product rules (from the owner)
 - Look: minimalist, white, vibrant accents, playful (Duolingo-like). Nothing selectable; behaves like an app.
-- Answers are typed on the in-app German keyboard (no system keyboard) in quizzes; account forms use the normal keyboard.
-- Word quiz: 10 words, first 5 German->English then 5 English->German. Correct = green/known, wrong = gray. Right answers make a word appear less often.
+- Answers are typed on the in-app keyboards (no system keyboard) in exams: QWERTZ with ä ö ü ß for German, QWERTY for English, both with a shift key; account forms use the normal keyboard.
+- Navigation: bottom tabs are Words, Grammar, Profile. Words and Grammar each have two buttons, Learn and Exams, under a page title; sub-pages show a small tab label above the title. Routes: `#/words`, `#/words/learn[/topic]`, `#/words/exams[/play/<topic|all>]`, same for `#/grammar`.
+- Appearance (Profile): System / Light / Dark, saved on the device.
+- Word exam: 10 words, first 5 German->English then 5 English->German. Correct = green/known, wrong = gray. Right answers make a word appear less often.
 - No AI features (decided: too costly).
 
 ## Local testing
