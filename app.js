@@ -371,7 +371,10 @@
     } else {
       const pool = topicId === "all" ? allExercises() : ((D.grammar.find((t) => t.id === topicId) || { exercises: [] }).exercises);
       qs = shuffle(weightedSample(pool, (e) => weightOf(state.progress.data.grammar[e.id]), Math.min(10, pool.length)))
-        .map((e) => ({ kind: "gram", id: e.id, text: e.text, hint: e.hint, answers: e.answers, display: e.answers[0] }));
+        .map((e) => {
+          const start = /^\s*___/.test(e.text); // blank opens the sentence, so the answer starts with a capital
+          return { kind: "gram", id: e.id, text: e.text, hint: e.hint, answers: e.answers, sentenceStart: start, display: start ? capFirst(e.answers[0]) : e.answers[0] };
+        });
     }
     if (!qs.length) return go(kind + "/exams", true);
     state.lesson = { qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: "#/" + kind + "/exams" };
@@ -494,6 +497,32 @@
   }
 
   const PRAISE = ["Nice!", "Great job!", "Perfect!", "Awesome!", "Super!", "You got it!"];
+
+  // An answer can be accepted yet not written exactly right: "guten tag" vs "Guten Tag", or "gruen" vs "grün".
+  // Grading stays lenient, but we show the exact form with the differing letters highlighted.
+  const capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  function spellingNotice(q, typed) {
+    if (q.kind === "word" && q.dir === "de-en") return ""; // English answers: no spelling rules to teach
+    const t = typed.trim().replace(/\s+/g, " ");
+    const matched = q.answers.find((a) => norm(a) === norm(t));
+    if (!matched) return "";
+    const canon = q.sentenceStart ? capFirst(matched) : matched; // a blank at the start of a sentence is capitalized
+    if (t === canon) return "";
+    const cw = canon.split(" "), tw = t.split(" ");
+    let caps = false, accents = false;
+    const html = cw.map((c, i) => {
+      const x = tw[i] || "";
+      if (c === x) return esc(c);
+      if (c.toLowerCase() === x.toLowerCase()) caps = true; else accents = true;
+      if (c[0] !== x[0] && c[0].toLowerCase() === (x[0] || "").toLowerCase()) caps = true;
+      if (c.length === x.length) return [...c].map((ch, j) => (ch === x[j] ? esc(ch) : `<span class="hl">${esc(ch)}</span>`)).join("");
+      return `<span class="hl">${esc(c)}</span>`;
+    }).join(" ");
+    const msg = caps && accents ? "Watch your spelling:" : caps ? "Watch the capital letters:" : "Pay attention to the umlauts and ß:";
+    const noun = caps && (/^(der|die|das) /.test(canon) || cw.slice(1).some((w) => /^[A-ZÄÖÜ]/.test(w)));
+    return `<div class="fb-note">${msg}<b>${html}</b>${noun ? '<span class="fb-sub">In German, nouns always start with a capital letter.</span>' : ""}</div>`;
+  }
+
   function check() {
     const L = state.lesson, q = L.qs[L.i];
     if (L.phase !== "answer" || !L.typed.trim()) return;
@@ -506,15 +535,8 @@
     const shown = q.kind === "gram" ? q.text.replace("___", q.display) : q.display;
     const bottom = $("#bottom");
     bottom.className = "lesson-bottom " + (ok ? "good" : "bad");
-    // Grading ignores capitals, but nudge: German nouns are written with a capital letter.
-    let tip = "";
-    if (ok && q.kind === "word" && q.dir === "en-de") {
-      const matched = q.answers.find((a) => norm(a) === norm(L.typed)) || "";
-      const m = /^(der|die|das) (\S+)$/.exec(matched);
-      const typedNoun = L.typed.trim().split(/\s+/)[1] || "";
-      if (m && typedNoun && typedNoun[0] === typedNoun[0].toLowerCase() && typedNoun[0] !== typedNoun[0].toUpperCase())
-        tip = `<div class="fb-tip">Tip: German nouns start with a capital letter: ${esc(matched)}</div>`;
-    }
+    // Counted as correct, but if the spelling isn't exact (capital letters, umlauts) show the exact form.
+    const tip = ok ? spellingNotice(q, L.typed) : "";
     bottom.innerHTML = `<div class="fb"><div><strong>${ok ? pick(PRAISE) : "Correct answer:"}</strong>${ok ? tip : `<div class="fb-ans">${esc(shown)}</div>`}</div>
       <button class="btn ${ok ? "btn-green" : "btn-red"}" id="next" type="button">Continue</button></div>`;
     $("#next").onclick = next;
