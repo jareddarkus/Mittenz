@@ -213,9 +213,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 .fb strong { display: block; font-size: 22px; font-weight: 900; }
 .good .fb strong { color: var(--green-t); } .bad .fb strong { color: var(--red-t); }
 .fb-note { margin-top: 6px; font-size: 16px; font-weight: 700; color: var(--green-t); }
+.fb > div > .fb-note:first-child { margin-top: 0; }
 .fb-note b { display: block; margin-top: 2px; font-size: 21px; font-weight: 800; }
 .fb-sub { display: block; margin-top: 4px; font-size: 14px; font-weight: 600; opacity: 0.85; }
-.hl { text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.hl { text-decoration: underline; text-decoration-color: currentColor; text-decoration-thickness: 3px; text-underline-offset: 4px; }
 .fb-ans { margin-top: 4px; font-size: 17px; font-weight: 700; color: var(--red-t); }
 
 /* Custom keyboards (German QWERTZ / English QWERTY); they replace the system keyboard */

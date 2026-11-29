@@ -387,7 +387,29 @@
   function cleanupLesson() {
     window.removeEventListener("keydown", onKey);
     clearTimeout(repeatTimer);
+    clearTimeout(talkTimer);
     state.lesson = null;
+  }
+
+  // The mascot "talks" like in anime: its mouth flaps between frame 2 and 3 of the current emotion for
+  // about half a second, then rests on frame 1 (mouth closed). Emotions: Normal / Excited (right) / Decisive (wrong).
+  let talkTimer = null;
+  const TALK_FRAMES = [2, 3, 2, 3], TALK_FRAME_MS = 125; // 4 frames x 125ms = 0.5s
+  const prefersReducedMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const frameSrc = (emotion, n) => `assets/mascot/${emotion}${n}.svg`;
+  function talk(emotion, delay = 0) {
+    clearTimeout(talkTimer);
+    const set = (n) => { const el = $("#mascot"); if (el) el.src = frameSrc(emotion, n); };
+    if (prefersReducedMotion()) { set(1); return; }
+    let i = 0;
+    const step = () => {
+      if (i < TALK_FRAMES.length) { set(TALK_FRAMES[i++]); talkTimer = setTimeout(step, TALK_FRAME_MS); }
+      else set(1);
+    };
+    talkTimer = setTimeout(step, delay);
+  }
+  function preloadMascots() { // so frame swaps never flicker
+    ["Normal", "Decisive", "Excited"].forEach((e) => [1, 2, 3].forEach((n) => { new Image().src = frameSrc(e, n); }));
   }
 
   // Two keyboards: QWERTZ with ä ö ü ß when typing German, QWERTY when typing English. ⇧ = shift (one capital letter).
@@ -441,6 +463,7 @@
       <main class="lesson-body"><h2 class="lesson-title">${title}</h2>${body}</main>
       <footer class="lesson-bottom" id="bottom"><button class="btn btn-green" id="check" type="button" disabled>Check</button>${keyboardHTML(q.kind === "word" && q.dir === "de-en" ? "en" : "de")}</footer></div>`);
     L.shift = false;
+    talk("Normal", 150); // the cat "says" the question
     if (prevPct !== pct) requestAnimationFrame(() => requestAnimationFrame(() => { const f = $(".progress .fill"); if (f) f.style.width = pct + "%"; }));
     $("#quit").onclick = confirmQuit;
     $("#check").onclick = check;
@@ -526,9 +549,9 @@
       if (c.length === x.length) return [...c].map((ch, j) => (ch === x[j] ? esc(ch) : `<span class="hl">${esc(ch)}</span>`)).join("");
       return `<span class="hl">${esc(c)}</span>`;
     }).join(" ");
-    const msg = caps && accents ? "Watch your spelling:" : caps ? "Watch the capital letters:" : "Pay attention to the umlauts and ß:";
+    // Kept short on purpose: just the exact spelling (differences underlined) + the noun rule when it applies.
     const noun = caps && (/^(der|die|das) /.test(canon) || cw.slice(1).some((w) => /^[A-ZÄÖÜ]/.test(w)));
-    return `<div class="fb-note">${msg}<b>${html}</b>${noun ? '<span class="fb-sub">In German, nouns always start with a capital letter.</span>' : ""}</div>`;
+    return `<div class="fb-note"><b>${html}</b>${noun ? '<span class="fb-sub">In German, nouns always start with a capital letter.</span>' : ""}</div>`;
   }
 
   function check() {
@@ -545,13 +568,15 @@
     bottom.className = "lesson-bottom " + (ok ? "good" : "bad");
     // Counted as correct, but if the spelling isn't exact (capital letters, umlauts) show the exact form.
     const tip = ok ? spellingNotice(q, L.typed) : "";
-    bottom.innerHTML = `<div class="fb"><div><strong>${ok ? pick(PRAISE) : "Correct answer:"}</strong>${ok ? tip : `<div class="fb-ans">${esc(shown)}</div>`}</div>
+    // With a spelling correction the panel shows only the correction (no praise word): less to read.
+    const heading = ok ? (tip ? "" : pick(PRAISE)) : "Correct answer:";
+    bottom.innerHTML = `<div class="fb"><div>${heading ? `<strong>${heading}</strong>` : ""}${ok ? tip : `<div class="fb-ans">${esc(shown)}</div>`}</div>
       <button class="btn ${ok ? "btn-green" : "btn-red"}" id="next" type="button">Continue</button></div>`;
     $("#next").onclick = next;
     ["#blank", "#box"].forEach((s) => $(s) && $(s).classList.add(ok ? "ok" : "no"));
     $$(".caret").forEach((c) => c.remove());
     const mc = $("#mascot");
-    mc.src = `assets/mascot/${ok ? pick(["Excited1", "Excited2", "Excited3"]) : "Decisive1"}.svg`;
+    talk(ok ? "Excited" : "Decisive"); // reacts out loud, then settles on the closed-mouth frame
     mc.classList.remove("jump", "shake"); void mc.offsetWidth;
     mc.classList.add(ok ? "jump" : "shake"); // hops when you're right, shakes its head when not
   }
@@ -625,6 +650,7 @@
   document.addEventListener("selectstart", (e) => { if (!e.target.closest || !e.target.closest("input")) e.preventDefault(); });
 
   window.addEventListener("hashchange", route);
+  preloadMascots();
   (async function boot() {
     render('<div class="loading"><div class="spinner"></div></div>');
     await loadSession();
