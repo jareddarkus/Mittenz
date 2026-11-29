@@ -459,10 +459,15 @@
     prefetchClips(qs.map((q) => (q.kind === "gram" ? q.text.replace("___", q.display) : q.dir === "de-en" ? q.prompt : q.display))); // the recordings are ready before they are needed
     state.lesson = { doneBefore: fullTopics(kind), kind, topicId, qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: "#/" + kind };
     window.addEventListener("keydown", onKey);
+    document.documentElement.classList.add("lesson-lock");
+    clearInterval(vvTimer); vvTimer = setInterval(syncViewport, 300); // keeps the lesson exactly as tall as the visible area, even if the phone forgets to tell us
     renderQuestion();
   }
 
+  let vvTimer = null;
+  function unlockPage() { clearInterval(vvTimer); document.documentElement.classList.remove("lesson-lock"); }
   function cleanupLesson() {
+    unlockPage();
     window.removeEventListener("keydown", onKey);
     clearTimeout(repeatTimer);
     clearTimeout(talkTimer); clearInterval(talkLoop); clearTimeout(talkSafety);
@@ -930,6 +935,7 @@
   async function finishLesson() {
     const L = state.lesson;
     L.phase = "done";
+    unlockPage(); // the results page scrolls normally
     flushProgress();
     const pct = Math.round((L.correct / L.qs.length) * 100);
     play(pct >= 60 ? "win" : "low");

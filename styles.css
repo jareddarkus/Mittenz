@@ -668,7 +668,11 @@ html { scroll-padding-bottom: calc(var(--tab-h) + 28px); }
 
 /* Phone keyboard: the answer field uses the phone's own keyboard; the lesson sits above it */
 .chars { display: flex; }
-.lesson.kb-open { position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); max-width: 520px; margin: 0 auto; z-index: 2; background: var(--bg); }
+/* While an exam is open the page itself can never scroll (the phone keyboard used to push it around); the lesson is as tall as the visible area. */
+html.lesson-lock, html.lesson-lock body { overflow: hidden; height: 100%; overscroll-behavior: none; }
+html.lesson-lock body { position: fixed; inset: 0; width: 100%; }
+html.lesson-lock .lesson { height: var(--vvh, 100dvh); }
+.lesson-body { overscroll-behavior: contain; }
 .lesson.kb-open .lesson-title { font-size: 22px; margin-bottom: 8px; }
 .lesson.kb-open .mascot.md { width: 68px; height: 68px; }
 .lesson.kb-open .chars { margin-top: 12px; }
