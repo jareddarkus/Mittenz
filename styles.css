@@ -215,7 +215,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 .fb-note { margin-top: 6px; font-size: 16px; font-weight: 700; color: var(--green-t); }
 .fb-note b { display: block; margin-top: 2px; font-size: 21px; font-weight: 800; }
 .fb-sub { display: block; margin-top: 4px; font-size: 14px; font-weight: 600; opacity: 0.85; }
-.hl { background: rgba(255, 170, 0, 0.38); border-radius: 4px; padding: 0 1px; }
+.hl { text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 3px; text-underline-offset: 4px; }
 .fb-ans { margin-top: 4px; font-size: 17px; font-weight: 700; color: var(--red-t); }
 
 /* Custom keyboards (German QWERTZ / English QWERTY); they replace the system keyboard */
@@ -376,4 +376,79 @@ html.theme-anim, html.theme-anim * { transition: background-color 0.3s ease, col
 /* People who ask their phone for less motion get none */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* =====================================================================
+   Computers: sidebar layout, wider column, real keyboard (no on-screen keyboard)
+   ===================================================================== */
+.side-logo, .tab-label, .chars, .enter-hint { display: none; }
+.chars { gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+.chars .key { --kw: 54px; flex: 0 0 54px; height: 48px; font-size: 22px; }
+.chars .key-wide { flex-basis: 72px; }
+.enter-hint { margin-top: 16px; font-size: 14px; color: var(--muted); }
+
+/* Mouse + keyboard devices type on their own keyboard: hide ours, show the ä ö ü ß bar */
+@media (hover: hover) and (pointer: fine) {
+  .kb { display: none; }
+  .chars { display: flex; }
+  .enter-hint { display: block; }
+  .lesson-bottom > .btn { margin-bottom: 0; }
+}
+
+@keyframes riseBar { from { opacity: 0; transform: translateY(18px); } }
+@keyframes sideIn { from { opacity: 0; transform: translateX(-20px); } }
+
+@media (min-width: 880px) {
+  #app { max-width: none; }
+  #app.with-side { padding-left: 260px; }
+
+  /* left sidebar (replaces the bottom tab bar) */
+  .tabbar {
+    left: 0; top: 0; bottom: 0; transform: none; width: 260px; max-width: none; height: auto;
+    flex-direction: column; justify-content: flex-start; gap: 6px; padding: 26px 16px;
+    border-top: 0; border-right: 2px solid var(--line);
+  }
+  .side-logo { display: block; padding: 0 16px 24px; font-size: 32px; font-weight: 900; letter-spacing: -0.5px; color: var(--green); }
+  .tab { flex: none; height: 54px; justify-content: flex-start; gap: 16px; padding: 0 16px; }
+  .tab-label { display: inline; font-size: 15px; letter-spacing: 0.9px; text-transform: uppercase; font-weight: 800; }
+  .tab:not(.active):hover { background: var(--soft); border-color: var(--line); }
+
+  /* content column */
+  .screen.tabs { max-width: 720px; margin: 0 auto; padding: 48px 32px 64px; }
+  .screen:not(.tabs) { max-width: 520px; margin: 0 auto; }
+  .screen:not(.tabs):not(.center) { padding-top: 10vh; }
+  .page-head h1 { font-size: 32px; }
+  .card h3 { font-size: 20px; }
+  .card.big { padding: 22px 24px; }
+  .card.big .mascot { width: 84px; height: 84px; }
+
+  /* full-width bottom bars (language, results) */
+  .bottom-bar { left: 0; right: 0; transform: none; width: auto; max-width: none; display: flex; justify-content: center; padding: 18px 24px 22px; }
+  .bottom-bar .btn { max-width: 420px; }
+
+  /* exam: centered column, wide bottom bar with the button on the right */
+  .lesson-top, .lesson-body { padding-left: max(24px, calc((100% - 720px) / 2)); padding-right: max(24px, calc((100% - 720px) / 2)); }
+  .lesson-top { padding-top: 30px; }
+  .lesson-body { padding-top: 24px; }
+  .lesson-title { font-size: 30px; margin-bottom: 28px; }
+  .bubble.big { font-size: 28px; }
+  .sentence { font-size: 26px; }
+  .answer-box { min-height: 76px; font-size: 28px; }
+  .lesson .mascot.md { width: 124px; height: 124px; }
+  .lesson-bottom { padding: 24px max(24px, calc((100% - 720px) / 2)) 28px; border-top: 2px solid var(--line); }
+  .lesson-bottom.good, .lesson-bottom.bad { border-top-color: transparent; }
+  .lesson-bottom > .btn { width: 220px; margin: 0 0 0 auto; }
+  .fb { flex-direction: row; align-items: center; justify-content: space-between; gap: 28px; padding: 0; }
+  .fb .btn { width: 220px; flex: none; }
+  .fb strong { font-size: 26px; }
+  .fb-note b { font-size: 24px; }
+
+  /* quit dialog is a centered card */
+  .modal { align-items: center; }
+  .sheet { max-width: 440px; border-radius: 24px; padding-bottom: 24px; }
+}
+
+@media (min-width: 880px) and (prefers-reduced-motion: no-preference) {
+  .screen > .bottom-bar { animation-name: riseBar; }
+  .tabbar.enter { animation-name: sideIn; }
 }

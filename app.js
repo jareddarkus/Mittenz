@@ -184,15 +184,17 @@
     go("words", true);
   }
 
-  const render = (html) => (app.innerHTML = html);
+  const render = (html) => { app.classList.remove("with-side"); app.innerHTML = html; };
+  // One nav element: a bottom bar on phones, a left sidebar (with logo + labels) on wide screens.
   const tabbar = (active) =>
-    `<nav class="tabbar">${[["words", "Words", I.words], ["grammar", "Grammar", I.pencil], ["profile", "Profile", I.user]]
-      .map(([k, label, icon]) => `<a class="tab ${active === k ? "active" : ""}" data-tab="${k}" href="#/${k}" aria-label="${label}">${icon}</a>`).join("")}</nav>`;
+    `<nav class="tabbar"><a class="side-logo" href="#/words" aria-label="Mittenz">mittenz</a>${[["words", "Words", I.words], ["grammar", "Grammar", I.pencil], ["profile", "Profile", I.user]]
+      .map(([k, label, icon]) => `<a class="tab ${active === k ? "active" : ""}" data-tab="${k}" href="#/${k}" aria-label="${label}">${icon}<span class="tab-label">${label}</span></a>`).join("")}</nav>`;
   const head = (title, back, eyebrow) => `<div class="page-head">${back ? `<a class="back" href="${back}" aria-label="Back">${I.back}</a>` : ""}<div class="page-titles">${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ""}<h1>${esc(title)}</h1></div></div>`;
   // The tab bar element is kept between tab screens so the highlight can glide instead of flashing.
   function tabScreen(active, inner) {
     const nav = $(".tabbar");
     app.innerHTML = `<div class="screen tabs">${inner}</div>`;
+    app.classList.add("with-side");
     if (nav) {
       app.appendChild(nav);
       $$(".tab", nav).forEach((t) => {
@@ -400,6 +402,12 @@
     return `<button class="key" type="button" tabindex="-1" data-k="${k}">${k}</button>`;
   };
   const keyboardHTML = (lang) => `<div class="kb" id="kb" style="--n:${KEYBOARDS[lang].n}">${KEYBOARDS[lang].rows.map((r) => `<div class="kb-row">${r.map(keyHTML).join("")}</div>`).join("")}</div>`;
+  // On computers (mouse + real keyboard) the big on-screen keyboard is hidden; these extras take its place:
+  // a small bar for ⇧ ä ö ü ß (German questions only) and a reminder that Enter checks the answer.
+  const finePointer = () => !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
+  const lessonExtras = (q) => !finePointer() ? "" :
+    (q.kind === "word" && q.dir === "de-en" ? "" : `<div class="chars">${["⇧", "ä", "ö", "ü", "ß"].map(keyHTML).join("")}</div>`) +
+    '<p class="enter-hint">Press Enter to check</p>';
   const hasCase = (c) => c.length === 1 && c !== "ß" && c.toLowerCase() !== c.toUpperCase();
   function refreshKeys() {
     const L = state.lesson;
@@ -421,12 +429,12 @@
       const [pre, post] = q.text.split("___");
       title = "Fill in the blank";
       body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big sentence">${esc(pre)}<span class="blank" id="blank"><span id="typed"></span><i class="caret"></i></span>${esc(post)}</div></div>
-        <p class="hint">${esc(q.hint)}</p>`;
+        <p class="hint">${esc(q.hint)}</p>${lessonExtras(q)}`;
     } else {
       title = q.dir === "de-en" ? "Write this in English" : "Write this in German";
       body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big">${esc(q.prompt)}</div></div>
         ${q.noun && q.dir === "en-de" ? '<p class="hint">Include the article: der, die or das</p>' : ""}
-        <div class="answer-box" id="box"><span id="typed"></span><i class="caret"></i></div>`;
+        <div class="answer-box" id="box"><span id="typed"></span><i class="caret"></i></div>${lessonExtras(q)}`;
     }
     render(`<div class="lesson${L.i === 0 ? " enter" : ""}">
       <header class="lesson-top"><button class="x" id="quit" type="button" aria-label="Quit">${I.close}</button><div class="progress"><div class="fill" style="width:${prevPct}%"></div></div></header>
@@ -441,7 +449,7 @@
 
   let repeatTimer = null;
   function bindKeyboard() {
-    const kb = $("#kb");
+    const kb = $(".lesson"); // covers the on-screen keyboard and the ä ö ü ß bar
     const stop = () => { clearTimeout(repeatTimer); $$(".key.down").forEach((k) => k.classList.remove("down")); };
     kb.addEventListener("pointerdown", (e) => {
       const key = e.target.closest(".key");
