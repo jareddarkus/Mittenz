@@ -538,7 +538,7 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {
-      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {} // iOS: play even when the ringer switch is on silent
+      try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {} // iOS: short app sounds that mix with other audio, and no "now playing" pill in the Dynamic Island (the silent switch mutes them)
       ac = new AC();
       const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600; // takes the harshness off
       master = ac.createGain(); master.gain.value = 0.55;
