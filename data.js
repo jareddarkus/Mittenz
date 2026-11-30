@@ -60,7 +60,6 @@
       ["die Oma", ["grandma", "granny", "grandmother"]],
       ["der Opa", ["grandpa", "granddad", "grandfather"]],
       ["der Verwandte", ["relative", "family member"], ["die Verwandte"]],
-      ["die Hochzeit", ["wedding"]],
       ["das Baby", ["baby"]],
     ]),
     topic("animals", "Animals", "Tiere", "🐶", [
@@ -423,7 +422,6 @@
       ["der Schuh", ["shoe"]],
       ["die Größe", ["size"]],
       ["die Tasche", ["bag", "pocket", "handbag"]],
-      ["das Geschenk", ["gift", "present"]],
       ["das Gewicht", ["weight"]],
     ]),
     topic("measures", "Measures & amounts", "Maße & Mengen", "📏", [
@@ -583,15 +581,11 @@
       ["das Lied", ["song"]],
       ["automatisch", ["automatic", "automatically"]],
     ]),
-    topic("freetime", "Free time & parties", "Freizeit & Feiern", "⚽", [
+    topic("freetime", "Free time & hobbies", "Freizeit & Hobbys", "⚽", [
       ["die Freizeit", ["free time", "leisure time"]],
       ["das Hobby", ["hobby"]],
       ["der Sport", ["sport", "sports"]],
       ["der Fußball", ["soccer", "football"]],
-      ["die Party", ["party"]],
-      ["der Geburtstag", ["birthday"]],
-      ["die Einladung", ["invitation"]],
-      ["der Glückwunsch", ["best wishes", "congratulations"]],
       ["das Glück", ["luck", "happiness"]],
       ["die Zigarette", ["cigarette"]],
     ]),
@@ -746,9 +740,18 @@
       ["weiter", ["further", "on"]],
       ["einmal", ["once", "one time"]],
     ]),
+    topic("events", "Events & celebrations", "Feste & Feiern", "🎉", [
+      ["die Hochzeit", ["wedding"], [], { id: "family:die-hochzeit" }],
+      ["der Geburtstag", ["birthday"], [], { id: "freetime:der-geburtstag" }],
+      ["die Party", ["party"], [], { id: "freetime:die-party" }],
+      ["die Feier", ["celebration", "party", "festivity"]],
+      ["die Einladung", ["invitation"], [], { id: "freetime:die-einladung" }],
+      ["der Glückwunsch", ["best wishes", "congratulations"], [], { id: "freetime:der-glueckwunsch" }],
+      ["das Geschenk", ["gift", "present"], [], { id: "shopping:das-geschenk" }],
+    ]),
   ];
   // Order of the topics inside a level (new topics are added anywhere above; this keeps the learning order sensible).
-  const VOCAB_ORDER = ["expressions", "family", "people", "personal", "numbers", "colors", "calendar", "time", "animals", "body", "fruits", "food", "drinks", "meals", "home", "places", "directions", "transport", "travel", "money", "shopping", "measures", "work", "school", "classroom", "post", "media", "freetime", "nature", "pronouns", "questions", "prepositions", "connectors", "describe", "feelings"];
+  const VOCAB_ORDER = ["expressions", "family", "people", "personal", "numbers", "colors", "calendar", "time", "animals", "body", "fruits", "food", "drinks", "meals", "home", "places", "directions", "transport", "travel", "money", "shopping", "measures", "work", "school", "classroom", "post", "media", "freetime", "events", "nature", "pronouns", "questions", "prepositions", "connectors", "describe", "feelings"];
   vocab.sort((a, b) => (VOCAB_ORDER.indexOf(a.id) + 1 || 999) - (VOCAB_ORDER.indexOf(b.id) + 1 || 999));
 
   /* Grammar. Section types: p (html text), table, mittenz (comment from the mascot; mood = mascot file name).
