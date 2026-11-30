@@ -7,6 +7,9 @@
   const slug = (s) =>
     s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
 
+  // Nouns that only exist (or are normally used) in the plural. The app shows a small "pl." next to them.
+  const PLURAL_ONLY = new Set(["die Eltern", "die Geschwister", "die Großeltern", "die Leute", "die Möbel", "die Papiere", "die Nudeln", "die Pommes frites", "die Lebensmittel"]);
+
   const topic = (id, name, de, icon, words) => ({
     id, name, de, icon,
     words: words.map(([german, en, alt, o]) => ({
@@ -15,6 +18,7 @@
       en,
       alt: alt || [],
       noun: /^(der|die|das) /.test(german),
+      plural: PLURAL_ONLY.has(german),
     })),
   });
 

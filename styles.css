@@ -696,3 +696,6 @@ a.level-card:active { transform: translateY(4px); box-shadow: 0 0 0 var(--line);
 .level-card.locked { box-shadow: none; background: var(--soft); border-style: dashed; cursor: default; }
 .level-card.locked .lv-badge { background: var(--line); color: var(--muted); }
 .level-card.locked .lv-body h3 { color: var(--muted); }
+
+/* "pl." marker next to plural-only nouns */
+.pl { font-style: normal; font-size: 12px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); margin-left: 8px; vertical-align: middle; }

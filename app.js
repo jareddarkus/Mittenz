@@ -164,10 +164,23 @@
       .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
       .replace(/[.,!?¿¡;:"'’‘“”]/g, "").replace(/\s+/g, " ");
   const stripEn = (s) => norm(s).replace(/^(the|a|an) /, "");
+  // English answers are lenient about singular/plural ("sibling" = "siblings", "the parent" = "parents"): the point is
+  // to know the German word. Only the last word changes (dog/dogs, box/boxes, baby/babies).
+  const numberForms = (s) => {
+    const out = new Set([s]), m = /^(.*?)([a-z]+)$/.exec(s);
+    if (!m) return out;
+    const [, head, w] = m;
+    out.add(head + w + "s"); out.add(head + w + "es");
+    if (w.length > 3 && w.endsWith("s")) out.add(head + w.slice(0, -1));
+    if (w.length > 4 && w.endsWith("es")) out.add(head + w.slice(0, -2));
+    if (w.length > 3 && w.endsWith("y")) out.add(head + w.slice(0, -1) + "ies");
+    if (w.length > 4 && w.endsWith("ies")) out.add(head + w.slice(0, -3) + "y");
+    return out;
+  };
   const isCorrect = (q, typed) => {
-    const f = q.kind === "word" && q.dir === "de-en" ? stripEn : norm;
+    const de2en = q.kind === "word" && q.dir === "de-en", f = de2en ? stripEn : norm;
     const t = f(typed);
-    return !!t && q.answers.some((a) => f(a) === t);
+    return !!t && q.answers.some((a) => (de2en ? numberForms(f(a)).has(t) : f(a) === t));
   };
 
   /* ---------- social (social.js): profile, friends, groups, feed ---------- */
@@ -413,7 +426,7 @@
 
   const ST_CLASS = ["", "prog", "known"];
   const wordTable = (t) => `<table class="word-table"><thead><tr><th>German</th><th>English</th><th>Status</th></tr></thead><tbody>
-      ${t.words.map((w) => { const v = wordSt(w.id); return `<tr class="${ST_CLASS[v]}"><td class="de">${esc(w.de)}${speakBtn(w.de, "sm")}</td><td>${esc(w.en[0])}</td><td><span class="dot">${v === 1 ? I.tilde : I.check}</span></td></tr>`; }).join("")}
+      ${t.words.map((w) => { const v = wordSt(w.id); return `<tr class="${ST_CLASS[v]}"><td class="de">${esc(w.de)}${w.plural ? '<em class="pl">pl.</em>' : ""}${speakBtn(w.de, "sm")}</td><td>${esc(w.en[0])}</td><td><span class="dot">${v === 1 ? I.tilde : I.check}</span></td></tr>`; }).join("")}
       </tbody></table>`;
 
   function wordsTopic(id) {
@@ -468,7 +481,7 @@
       };
       qs = shuffle(picked).map((w) => writesGerman(w)
         ? { kind: "word", id: w.id, dir: "en-de", prompt: w.en[0], answers: germanFor(w), display: w.de, noun: w.noun }
-        : { kind: "word", id: w.id, dir: "de-en", prompt: w.de, answers: w.en, display: w.en[0], noun: w.noun });
+        : { kind: "word", id: w.id, dir: "de-en", prompt: w.de, answers: w.en, display: w.en[0], noun: w.noun, plural: w.plural });
     } else {
       const pool = examTopics("grammar", topicId).flatMap((t) => t.exercises);
       qs = shuffle(prioritySample(pool, (e) => gramSt(e.id), (e) => 1 / (1 + ((state.progress.data.grammar[e.id] || {}).r || 0) * 0.3), Math.min(10, pool.length)))
@@ -713,7 +726,7 @@
         <p class="hint">${esc(q.hint)}</p>${lessonExtras(q)}`;
     } else {
       title = q.dir === "de-en" ? 'Write this in <span class="lang-en">English</span>' : 'Write this in <span class="lang-de">German</span>';
-      body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big${q.dir === "de-en" && voiceOk(q.prompt) ? " with-speak" : ""}"><span>${esc(q.prompt)}</span>${q.dir === "de-en" ? speakBtn(q.prompt) : ""}</div></div>
+      body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big${q.dir === "de-en" && voiceOk(q.prompt) ? " with-speak" : ""}"><span>${esc(q.prompt)}${q.plural ? '<em class="pl">pl.</em>' : ""}</span>${q.dir === "de-en" ? speakBtn(q.prompt) : ""}</div></div>
         ${q.noun && q.dir === "en-de" ? '<p class="hint">Include the article: der, die or das</p>' : ""}
         <div class="answer-box" id="box"><input id="answer" class="answer-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></div>${lessonExtras(q)}`;
     }
