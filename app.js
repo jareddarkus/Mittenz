@@ -164,8 +164,8 @@
       .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
       .replace(/[.,!?¿¡;:"'’‘“”]/g, "").replace(/\s+/g, " ");
   const stripEn = (s) => norm(s).replace(/^(the|a|an) /, "");
-  // English answers are lenient about singular/plural ("sibling" = "siblings", "the parent" = "parents"): the point is
-  // to know the German word. Only the last word changes (dog/dogs, box/boxes, baby/babies).
+  // Only for plural-only German nouns (die Geschwister, die Eltern...): English singular or plural both count ("sibling" =
+  // "siblings"), because German has no singular for them. For every other word the number must match: Hund = dog, not dogs.
   const numberForms = (s) => {
     const out = new Set([s]), m = /^(.*?)([a-z]+)$/.exec(s);
     if (!m) return out;
@@ -180,7 +180,8 @@
   const isCorrect = (q, typed) => {
     const de2en = q.kind === "word" && q.dir === "de-en", f = de2en ? stripEn : norm;
     const t = f(typed);
-    return !!t && q.answers.some((a) => (de2en ? numberForms(f(a)).has(t) : f(a) === t));
+    const lenient = de2en && q.plural; // only nouns that exist in the plural alone (Eltern, Geschwister...) accept singular or plural; dog is not dogs
+    return !!t && q.answers.some((a) => (lenient ? numberForms(f(a)).has(t) : f(a) === t));
   };
 
   /* ---------- social (social.js): profile, friends, groups, feed ---------- */
