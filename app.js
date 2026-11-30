@@ -596,7 +596,8 @@
   const sfxOn = () => store.get(SFX_KEY) !== "off";
   let ac = null, master = null;
   function ensureAudio() { // browsers only allow audio after a tap/keypress: the engine is created on the first one
-    if (ac) { if (ac.state === "suspended") ac.resume().catch(() => {}); return; }
+    if (ac && ac.state === "closed") ac = null; // the browser closed it: make a new one
+    if (ac) { if (ac.state !== "running") ac.resume().catch(() => {}); return; } // suspended or interrupted (phone call, app switch): wake it up on this tap
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {
@@ -627,6 +628,8 @@
     if (ac.state === "suspended") ac.resume().catch(() => {});
     try { SFX[name](); } catch {}
   }
+  const audioStatus = () => (!ac ? "Sound engine: starts with your first tap." : ac.state === "running" ? "Sound engine: ready." : `Sound engine: ${ac.state}. Tap the speaker button once to wake it up.`);
+  document.addEventListener("click", () => setTimeout(() => { const el = $("#audioStatus"); if (el) el.textContent = audioStatus(); }, 700)); // keeps the Profile status line current
   // Clicking Review or Exam (topic buttons, "Exam: all topics", "Take the exam") plays the "open" sound.
   document.addEventListener("pointerdown", (e) => {
     ensureAudio();
@@ -683,7 +686,7 @@
     const buf = await getClip(text);
     if (!buf) return false;
     if (id !== speechId) return true; // a newer sound replaced this one while it loaded
-    if (ac.state !== "running") { try { await ac.resume(); } catch {} }
+    if (ac.state !== "running") { try { await Promise.race([ac.resume(), new Promise((r) => setTimeout(r, 600))]); } catch {} } // never wait forever for a stuck engine
     if (id !== speechId) return true;
     if (ac.state !== "running") return false; // the phone did not unlock audio: use the device voice instead (and do not animate a silent cat)
     const src = ac.createBufferSource();
@@ -1073,6 +1076,7 @@
       <div class="seg" role="group" aria-label="Sound effects">${[["on", "On"], ["off", "Off"]]
         .map(([k, l]) => `<button type="button" data-fx="${k}" aria-pressed="${(sfxOn() ? "on" : "off") === k}">${l}</button>`).join("")}</div>
       <p class="note">Short sounds when you open a review or exam, answer right or wrong, and finish a lesson.</p>
+      <p class="note" id="audioStatus" style="margin-top:-8px">${audioStatus()}</p>
       <button class="btn btn-white" id="logout" type="button" style="color:var(--red)">Log out</button>
       <p class="app-ver" style="margin-top:22px">Mittenz v${esc(VERSION)}</p>`);
     social().bindProfile();
