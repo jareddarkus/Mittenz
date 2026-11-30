@@ -38,6 +38,7 @@
     shift: '<svg viewBox="0 0 24 24"><path d="M12 4.5l7.5 8.5h-4.5v6h-6v-6H4.5z"/></svg>',
     tilde: '<svg viewBox="0 0 24 24"><path d="M4.5 13.5c2.2-4.5 4.4-4.5 7.5-1.5s5.3 3 7.5-1.5"/></svg>',
     people: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c0-3.6 3-5.5 6.5-5.5s6.5 1.9 6.5 5.5"/><path d="M16 5.3a3.4 3.4 0 0 1 0 6.4M18 14.8c2.2.6 3.5 2.3 3.5 5.2"/></svg>',
+    verbs: '<svg viewBox="0 0 24 24"><path d="M13 3L5.5 13.5H11L10 21l7.5-10.5H12z"/></svg>',
     lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     speaker: '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.8a7.6 7.6 0 0 1 0 10.4"/></svg>',
   };
@@ -65,7 +66,7 @@
   applyTheme();
 
   /* ---------- state + API ---------- */
-  const blank = () => ({ xp: 0, streak: 0, data: { language: null, words: {}, grammar: {} } });
+  const blank = () => ({ xp: 0, streak: 0, data: { language: null, words: {}, grammar: {}, verbs: {} } });
   const state = { token: store.get("mittenz_token"), user: null, progress: blank(), netError: false, lesson: null };
 
   async function api(path, opts = {}) {
@@ -91,7 +92,7 @@
 
   function normProgress(p) {
     const d = (p && p.data) || {};
-    return { xp: (p && p.xp) || 0, streak: (p && p.streak) || 0, data: { ...d, language: d.language || null, words: d.words || {}, grammar: d.grammar || {} } };
+    return { xp: (p && p.xp) || 0, streak: (p && p.streak) || 0, data: { ...d, language: d.language || null, words: d.words || {}, grammar: d.grammar || {}, verbs: d.verbs || {} } };
   }
 
   let saveTimer = null;
@@ -237,9 +238,10 @@
     switch (a) {
       case "words":
       case "grammar":
+      case "verbs":
         if (!b) return levels(a);
         if (/^[A-C][12]$/.test(b)) return topics(a, b);
-        if (b === "learn" && c) return a === "words" ? wordsTopic(c) : grammarTopic(c);
+        if (b === "learn" && c) return a === "words" ? wordsTopic(c) : a === "verbs" ? verbsTopic(c) : grammarTopic(c);
         if (b === "exams" && c === "play" && d) return startQuiz(a, d);
         return go(a, true); // old links (#/words/learn, #/words/exams) land on the topics
       case "social": return social().route([b, c].filter(Boolean));
@@ -254,7 +256,7 @@
   const render = (html) => { app.classList.remove("with-side"); app.innerHTML = html; };
   // One nav element: a bottom bar on phones, a left sidebar (with logo + labels) on wide screens.
   const tabbar = (active) =>
-    `<nav class="tabbar"><div class="side-brand"><a class="side-logo" href="#/words" aria-label="Mittenz">mittenz</a><span class="side-ver">v${esc(VERSION)}</span></div>${[["words", "Vocabulary", I.words], ["grammar", "Grammar", I.pencil], ["social", "Social", I.people], ["profile", "Profile", I.user]]
+    `<nav class="tabbar"><div class="side-brand"><a class="side-logo" href="#/words" aria-label="Mittenz">mittenz</a><span class="side-ver">v${esc(VERSION)}</span></div>${[["words", "Vocabulary", I.words], ["grammar", "Grammar", I.pencil], ["verbs", "Verbs", I.verbs], ["social", "Social", I.people], ["profile", "Profile", I.user]]
       .map(([k, label, icon]) => { const n = k === "social" ? social().badgeCount() : 0; return `<a class="tab ${active === k ? "active" : ""}" data-tab="${k}" href="#/${k}" aria-label="${label}">${icon}<span class="tab-label">${label}</span>${n ? `<span class="badge">${n > 9 ? "9+" : n}</span>` : ""}</a>`; }).join("")}</nav>`;
   const head = (title, back, eyebrow) => `<div class="page-head">${back ? `<a class="back" href="${back}" aria-label="Back">${I.back}</a>` : ""}<div class="page-titles">${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ""}<h1>${esc(title)}</h1></div></div>`;
   // The nav (sidebar / bottom bar) is never rebuilt or moved between tab screens: only the content area is swapped,
@@ -356,10 +358,12 @@
   }
 
   /* ---------- tabs: Words and Grammar. Each shows its topics; every topic has Review + Exam ---------- */
-  const SECTIONS = { words: { title: "Vocabulary" }, grammar: { title: "Grammar" } };
+  const SECTIONS = { words: { title: "Vocabulary" }, grammar: { title: "Grammar" }, verbs: { title: "Verbs" } };
 
   // Grammar progress = sentences you got right the last time you saw them.
   const gramCounts = (t) => tally(t.exercises.map((e) => e.id), gramSt);
+  const verbSt = (id) => stOf(state.progress.data.verbs[id]);
+  const verbCounts = (t) => tally(t.verbs.map((v) => v.id), verbSt);
   // Progress bar: green = known, orange = in progress; the count (known/total) is inside it:
   // white on the colored part, gray on the rest (see .pbar in styles.css).
   const pbar = (c) => {
@@ -403,11 +407,12 @@
   /* ---------- levels: A1 ... C2. Vocabulary and Grammar first show the six levels; a level opens its topics ---------- */
   const LEVELS = [["A1", "Beginner"], ["A2", "Elementary"], ["B1", "Intermediate"], ["B2", "Upper intermediate"], ["C1", "Advanced"], ["C2", "Mastery"]];
   const topicLevel = (t) => t.level || "A1"; // a topic without a level is A1
-  const topicsOf = (kind, level) => (kind === "words" ? D.vocab : D.grammar).filter((t) => topicLevel(t) === level);
-  const topicCounts = (kind, t) => (kind === "words" ? counts(t) : gramCounts(t));
+  const kindList = (kind) => (kind === "words" ? D.vocab : kind === "verbs" ? D.verbs : D.grammar);
+  const topicsOf = (kind, level) => kindList(kind).filter((t) => topicLevel(t) === level);
+  const topicCounts = (kind, t) => (kind === "words" ? counts(t) : kind === "verbs" ? verbCounts(t) : gramCounts(t));
   const levelCounts = (kind, level) => topicsOf(kind, level).reduce((a, t) => { const c = topicCounts(kind, t); return { known: a.known + c.known, prog: a.prog + c.prog, total: a.total + c.total }; }, { known: 0, prog: 0, total: 0 });
   // Which topics an exam covers: "all", "level-A1" (every topic of that level) or one topic id.
-  const examTopics = (kind, id) => { const list = kind === "words" ? D.vocab : D.grammar; return id === "all" ? list : id.startsWith("level-") ? topicsOf(kind, id.slice(6)) : list.filter((t) => t.id === id); };
+  const examTopics = (kind, id) => { const list = kindList(kind); return id === "all" ? list : id.startsWith("level-") ? topicsOf(kind, id.slice(6)) : list.filter((t) => t.id === id); };
   const backFor = (kind, id) => { if (id.startsWith("level-")) return `#/${kind}/${id.slice(6)}`; const t = examTopics(kind, id)[0]; return t ? `#/${kind}/${topicLevel(t)}` : `#/${kind}`; };
 
   function levels(kind) {
@@ -459,11 +464,36 @@
       <a class="btn btn-green practice" href="#/grammar/exams/play/${t.id}">Take the exam</a>`);
   }
 
+  /* ---------- verbs: review page = every verb with its present-tense forms ---------- */
+  const ROWS = [["ich", 0, "ich"], ["du", 1, "du"], ["er / sie / es", 2, "er"], ["wir", 3, "wir"], ["ihr", 4, "ihr"], ["sie / Sie", 5, "sie"]];
+  const verbCard = (v) => {
+    const st = verbSt(v.id);
+    return `<section class="verb-card ${ST_CLASS[st]}"><header><div class="vc-t"><h3>${esc(v.inf)}${speakBtn(v.inf, "sm")}</h3><p>${esc(v.en[0])}</p></div><span class="dot">${st === 1 ? I.tilde : I.check}</span></header>
+      <table class="conj"><tbody>${ROWS.map(([label, i, say]) => `<tr><td class="pn">${label}</td><td class="fm">${esc(v.forms[i])}${speakBtn(say + " " + v.forms[i], "sm")}</td></tr>`).join("")}</tbody></table></section>`;
+  };
+  function verbsTopic(id) {
+    const t = D.verbs.find((x) => x.id === id);
+    if (!t) return go("verbs", true);
+    const c = verbCounts(t);
+    prefetchClips(t.verbs.flatMap((v) => [v.inf, ...ROWS.map(([, i, say]) => say + " " + v.forms[i])]));
+    tabScreen("verbs", `${head(t.name, `#/verbs/${topicLevel(t)}`, "Verbs · Review")}
+      <div class="summary">${pbar(c)}</div>
+      ${t.verbs.map(verbCard).join("")}
+      <div class="legend"><span class="known"><span class="dot"></span>known</span><span class="prog"><span class="dot"></span>in progress</span><span><span class="dot"></span>not learned yet</span></div>
+      <a class="btn btn-green practice" href="#/verbs/exams/play/${t.id}">Take the exam</a>`);
+  }
+  // Exam pronouns (always random, never attached to the verb): key -> [label shown, form index, spoken text, hint]
+  const PRON = {
+    ich: ["ich", 0, "ich", ""], du: ["du", 1, "du", ""], er: ["er", 2, "er", ""], sie_she: ["sie", 2, "sie", "sie = she"], es: ["es", 2, "es", ""],
+    wir: ["wir", 3, "wir", ""], ihr: ["ihr", 4, "ihr", ""], sie_they: ["sie", 5, "sie", "sie = they"], Sie: ["Sie", 5, "sie", "Sie = you (formal)"],
+  };
+  const PRON_KEYS = Object.keys(PRON);
+
   /* ---------- quiz engine ---------- */
   // The complete correct sentence for feedback and for reading aloud: blank filled, without the "(infinitive)" hint.
   const fullSentence = (q) => q.text.replace("___", q.display).replace(/\s*\([^)]*\)\s*$/, "");
-  const fullTopics = (kind) => new Set((kind === "words" ? D.vocab : D.grammar)
-    .filter((t) => (kind === "words" ? counts(t).known === t.words.length : gramCounts(t).known === t.exercises.length)).map((t) => t.id));
+  const sayOf = (q) => q.sayText || fullSentence(q); // what is read aloud (a verb exam reads "sie ..." for the formal Sie)
+  const fullTopics = (kind) => new Set(kindList(kind).filter((t) => { const c = topicCounts(kind, t); return c.total > 0 && c.known === c.total; }).map((t) => t.id));
   function startQuiz(kind, topicId) {
     let qs = [];
     if (kind === "words") {
@@ -489,6 +519,16 @@
       qs = shuffle(picked).map((w) => writesGerman(w)
         ? { kind: "word", id: w.id, dir: "en-de", prompt: w.en[0], answers: germanFor(w), display: w.de, noun: w.noun }
         : { kind: "word", id: w.id, dir: "de-en", prompt: w.de, answers: w.en, display: w.en[0], noun: w.noun, plural: w.plural });
+    } else if (kind === "verbs") {
+      // Verb exam: each question is "<random pronoun> ___ (infinitive)" and you write the conjugated verb. The verb's state follows the
+      // grammar rule: right once = orange, right again (a later exam) = green, a miss on green = orange (never back to gray). Same priority as everywhere.
+      const pool = examTopics("verbs", topicId).flatMap((t) => t.verbs);
+      const stats = state.progress.data.verbs, st = (v) => stOf(stats[v.id]);
+      const picked = prioritySample(pool, st, (v) => 1 / (1 + (((stats[v.id] || {}).r) || 0) * 0.3), Math.min(10, pool.length));
+      qs = shuffle(picked).map((v) => {
+        const key = pick(v.only || PRON_KEYS), [label, i, say, hint] = PRON[key], form = v.forms[i];
+        return { kind: "gram", verb: true, id: v.id, text: `${label} ___ (${v.inf})`, hint: [v.en[0], hint].filter(Boolean).join(" · "), answers: [form], sentenceStart: false, display: form, sayText: `${say} ${form}` };
+      });
     } else {
       const pool = examTopics("grammar", topicId).flatMap((t) => t.exercises);
       qs = shuffle(prioritySample(pool, (e) => gramSt(e.id), (e) => 1 / (1 + ((state.progress.data.grammar[e.id] || {}).r || 0) * 0.3), Math.min(10, pool.length)))
@@ -499,7 +539,7 @@
         });
     }
     if (!qs.length) return go(kind, true);
-    prefetchClips(qs.map((q) => (q.kind === "gram" ? fullSentence(q) : q.dir === "de-en" ? q.prompt : q.display))); // the recordings are ready before they are needed
+    prefetchClips(qs.map((q) => (q.kind === "gram" ? sayOf(q) : q.dir === "de-en" ? q.prompt : q.display))); // the recordings are ready before they are needed
     state.lesson = { doneBefore: fullTopics(kind), kind, topicId, qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: backFor(kind, topicId) };
     window.addEventListener("keydown", onKey);
     document.documentElement.classList.add("lesson-lock");
@@ -728,7 +768,7 @@
     let title, body;
     if (q.kind === "gram") {
       const [pre, post] = q.text.split("___");
-      title = "Fill in the blank";
+      title = q.verb ? "Conjugate the verb" : "Fill in the blank";
       body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big sentence">${esc(pre)}<span class="blank" id="blank"><input id="answer" class="answer-input blank-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></span>${esc(post)}</div></div>
         <p class="hint">${esc(q.hint)}</p>${lessonExtras(q)}`;
     } else {
@@ -887,7 +927,7 @@
   }
 
   function record(q, ok) {
-    const bucket = q.kind === "word" ? state.progress.data.words : state.progress.data.grammar;
+    const bucket = q.verb ? state.progress.data.verbs : q.kind === "word" ? state.progress.data.words : state.progress.data.grammar;
     const s = bucket[q.id] || (bucket[q.id] = { r: 0, w: 0, last: null });
     let v = stOf(s);
     if (ok) {
@@ -952,7 +992,7 @@
     const tip = ok ? spellingNotice(q, L.typed) : "";
     // With a spelling correction the panel shows only the correction (no praise word): less to read.
     const heading = ok ? (tip ? "" : pick(PRAISE)) : "Correct answer:";
-    const say = q.kind === "gram" ? fullSentence(q) : q.dir === "en-de" ? q.display : ""; // German to read aloud
+    const say = q.kind === "gram" ? sayOf(q) : q.dir === "en-de" ? q.display : ""; // German to read aloud
     bottom.innerHTML = `<div class="fb"><div>${heading ? `<strong>${heading}</strong>` : ""}${ok ? tip : `<div class="fb-ans">${esc(shown)}</div>`}${say ? speakBtn(say, "fb-speak") : ""}</div>
       <button class="btn ${ok ? "btn-green" : "btn-red"}" id="next" type="button">Continue</button></div>`;
     $("#next").onclick = next;
@@ -985,12 +1025,12 @@
     const mood = pct >= 80 ? "Excited3" : pct >= 50 ? "Excited2" : "Normal3";
     const title = pct === 100 ? "Perfect!" : pct >= 80 ? "Great job!" : pct >= 50 ? "Nice work!" : "Keep practicing!";
     const missed = L.results.filter((r) => !r.ok);
-    const newly = (L.kind === "words" ? D.vocab : D.grammar).filter((t) => fullTopics(L.kind).has(t.id) && !L.doneBefore.has(t.id)); // topics you just completed
+    const newly = kindList(L.kind).filter((t) => fullTopics(L.kind).has(t.id) && !L.doneBefore.has(t.id)); // topics you just completed
     render(`<div class="screen results">
       ${mascot(mood, "lg", "bob")}<h1>${title}</h1>
       <div class="stats"><div class="stat g"><div class="k">Correct</div><div class="v">${L.correct}/${L.qs.length}</div></div><div class="stat b"><div class="k">Accuracy</div><div class="v">${pct}%</div></div></div>
       ${newly.map((t) => `<div class="ach done-ach"><span class="ach-ico">${esc(t.icon || "🏆")}</span><div><b>Topic complete!</b><span>${esc(t.name)}</span></div><button class="btn btn-blue sm" type="button" data-share="${esc(t.id)}">Share</button></div>`).join("")}
-      ${missed.length ? `<div class="review"><p class="section-label">To review</p><ul>${missed.map((r) => `<li>${esc(r.q.kind === "gram" ? r.q.text.replace("___", r.q.display) : (r.q.dir === "de-en" ? r.q.prompt + " = " + r.q.display : r.q.prompt + " = " + r.q.display))}<small>You wrote: ${esc(r.typed)}</small></li>`).join("")}</ul></div>` : ""}
+      ${missed.length ? `<div class="review"><p class="section-label">To review</p><ul>${missed.map((r) => `<li>${esc(r.q.kind === "gram" ? fullSentence(r.q) : (r.q.dir === "de-en" ? r.q.prompt + " = " + r.q.display : r.q.prompt + " = " + r.q.display))}<small>You wrote: ${esc(r.typed)}</small></li>`).join("")}</ul></div>` : ""}
       <div style="height:${missed.length ? 170 : 96}px"></div>
       <div class="bottom-bar"><div class="bar-actions">${missed.length ? '<button class="btn btn-white" id="retake" type="button">Retake</button>' : ""}<a class="btn btn-green" href="${L.back}">Continue</a></div></div></div>`);
     $$("[data-share]").forEach((b) => (b.onclick = async () => {

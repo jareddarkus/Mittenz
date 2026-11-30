@@ -46,11 +46,11 @@ async function relation(env, me, other) {
 function compact(dataStr) {
   let d = {};
   try { d = JSON.parse(dataStr || "{}"); } catch {}
-  const out = { language: d.language || null, words: {}, grammar: {} };
-  for (const k of ["words", "grammar"]) for (const [id, s] of Object.entries(d[k] || {})) { const v = stOf(s); if (v > 0) out[k][id] = v; }
+  const out = { language: d.language || null, words: {}, grammar: {}, verbs: {} };
+  for (const k of ["words", "grammar", "verbs"]) for (const [id, s] of Object.entries(d[k] || {})) { const v = stOf(s); if (v > 0) out[k][id] = v; }
   return out;
 }
-const knownCount = (c) => Object.values(c.words).filter((v) => v === 2).length + Object.values(c.grammar).filter((v) => v === 2).length;
+const knownCount = (c) => Object.values(c.words).filter((v) => v === 2).length + Object.values(c.grammar).filter((v) => v === 2).length + Object.values(c.verbs).filter((v) => v === 2).length;
 
 const cleanBody = (s, max) => (typeof s === "string" ? s.replace(/\r/g, "").trim().slice(0, max) : "");
 

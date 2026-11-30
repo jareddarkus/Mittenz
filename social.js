@@ -73,7 +73,7 @@ window.MITTENZ_SOCIAL = function (c) {
     return { xp: state.progress.xp, streak: state.progress.streak, known, total, topics };
   }
   async function shareAchievement(kind, topic) {
-    const total = kind === "words" ? topic.words.length : topic.exercises.length;
+    const total = kind === "words" ? topic.words.length : kind === "verbs" ? topic.verbs.length : topic.exercises.length;
     await api("/posts", { method: "POST", body: { kind: "achievement", body: "", meta: { kind, id: topic.id, name: topic.name, icon: topic.icon || "🏆", total } } });
   }
 
@@ -215,7 +215,7 @@ window.MITTENZ_SOCIAL = function (c) {
       soc().innerHTML = `<div class="u-head">${avatar(u, "xl")}<h2>@${esc(u.username)}</h2><p class="muted">${plural(u.friendCount || 0, "friend")}</p>
         ${fr || self ? `<div class="chips"><span>⭐ ${u.xp} XP</span><span>🔥 ${plural(u.streak, "day")}</span></div>` : ""}</div>
         <div class="u-action">${action}</div>
-        ${fr || self ? sec("Vocabulary", D.vocab, (t) => tl(ids(t.words), u.data.words)) + sec("Grammar", D.grammar, (t) => tl(ids(t.exercises), u.data.grammar))
+        ${fr || self ? sec("Vocabulary", D.vocab, (t) => tl(ids(t.words), u.data.words)) + sec("Grammar", D.grammar, (t) => tl(ids(t.exercises), u.data.grammar)) + sec("Verbs", D.verbs, (t) => tl(ids(t.verbs), u.data.verbs || {}))
           : '<p class="soc-note center-text">Become friends to see how they are doing in each topic.</p>'}`;
     } catch (e) { if (my === rid && soc()) soc().innerHTML = failed(e.status === 404 ? "No one with that username." : e.message); }
   }

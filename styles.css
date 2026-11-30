@@ -699,3 +699,17 @@ a.level-card:active { transform: translateY(4px); box-shadow: 0 0 0 var(--line);
 
 /* "pl." marker next to plural-only nouns */
 .pl { font-style: normal; font-size: 12px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); margin-left: 8px; vertical-align: middle; }
+
+/* Verbs: review cards with the present-tense table */
+.verb-card { border: 2px solid var(--line); border-radius: 18px; padding: 14px 16px 6px; margin-bottom: 16px; box-shadow: 0 4px 0 var(--line); background: var(--bg); }
+.verb-card header { display: flex; align-items: center; gap: 12px; }
+.vc-t { flex: 1; min-width: 0; } .vc-t h3 { font-size: 21px; color: var(--strong); font-weight: 800; display: flex; align-items: center; gap: 8px; } .vc-t p { color: var(--muted); font-size: 15px; margin-top: 2px; }
+.verb-card .dot { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--line); color: transparent; }
+.verb-card .dot svg { width: 18px; height: 18px; opacity: 0; }
+.verb-card.prog .dot { background: var(--orange); color: #fff; } .verb-card.known .dot { background: var(--green); color: #fff; }
+.verb-card.prog .dot svg, .verb-card.known .dot svg { opacity: 1; }
+table.conj { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.conj td { padding: 8px 0; border-top: 2px solid var(--line); font-size: 17px; color: var(--strong); }
+.conj td.pn { width: 38%; color: var(--muted); font-size: 15px; }
+.conj td.fm { font-weight: 800; }
+.conj .speak { vertical-align: middle; margin-left: 8px; }

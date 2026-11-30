@@ -12,6 +12,13 @@ D.grammar.forEach((t) => t.exercises.forEach((e) => {
   const start = /^\s*___/.test(text); // a blank at the start means the answer is capitalized in the app
   out.add(text.replace("___", start ? capFirst(e.answers[0]) : e.answers[0]).replace(/\s*\([^)]*\)\s*$/, "")); // the "(infinitive)" hint is not read aloud
 }));
+// Verbs: the infinitive and every "pronoun + form" sentence the verb exam or the review table can read aloud.
+// (spoken pronouns: ich du er sie(she) es wir ihr sie(they); the formal Sie is read as "sie")
+const SAY = [["ich", 0], ["du", 1], ["er", 2], ["sie", 2], ["es", 2], ["wir", 3], ["ihr", 4], ["sie", 5]];
+(D.verbs || []).forEach((t) => t.verbs.forEach((v) => {
+  out.add(v.inf);
+  SAY.forEach(([p, i]) => out.add(p + " " + v.forms[i]));
+}));
 out.add("Hallo! Willkommen bei Mittenz."); // Profile > Voice test button
 out.add("Hallo!");
 process.stdout.write(JSON.stringify([...out], null, 1));
