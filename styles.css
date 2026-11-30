@@ -576,9 +576,9 @@ html { scroll-padding-bottom: calc(var(--tab-h) + 28px); }
 .friend-count { font-size: 15px; }
 .link-btn { border: 0; background: none; color: var(--red-t); font-size: 14px; font-weight: 800; padding: 4px; }
 .link-btn[hidden] { display: none; }
-.uname-form { display: flex; gap: 10px; align-items: flex-start; }
-.uname-form .field { flex: 1; margin: 0; }
-.uname-form .btn { width: 96px; height: 54px; }
+.handle-form { display: flex; gap: 10px; align-items: flex-start; }
+.handle-form .field { flex: 1; margin: 0; }
+.handle-form .btn { width: 96px; height: 54px; }
 
 /* composer + posts */
 .composer { margin-bottom: 22px; }

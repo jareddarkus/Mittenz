@@ -292,9 +292,9 @@ window.MITTENZ_SOCIAL = function (c) {
       <a class="muted friend-count" id="meFriends" href="#/social/friends">${plural(n, "friend")}</a>
       <button class="link-btn" type="button" id="avatarRm" ${u.avatar ? "" : "hidden"}>Remove picture</button></div>
       <p class="section-label">Username</p>
-      <form class="uname-form" id="unameForm"><label class="field"><input id="uname" value="${esc(u.username || "")}" maxlength="20" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Username"></label>
-        <button class="btn btn-blue" id="unameSave" type="submit" disabled>Save</button></form>
-      <p class="note" id="unameMsg">Letters, numbers and _ (3 to 20). Friends find you with it.</p>`;
+      <form class="handle-form" id="handleForm"><label class="field"><input id="handle" name="handle" data-1p-ignore data-lpignore="true" data-form-type="other" value="${esc(u.username || "")}" maxlength="20" autocomplete="nickname" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your @name"></label>
+        <button class="btn btn-blue" id="handleSave" type="submit" disabled>Save</button></form>
+      <p class="note" id="handleMsg">Letters, numbers and _ (3 to 20). Friends find you with it.</p>`;
   }
   async function toAvatar(file) {
     const url = URL.createObjectURL(file);
@@ -313,11 +313,11 @@ window.MITTENZ_SOCIAL = function (c) {
     const r = $("#avatarRm"); if (r) r.hidden = !state.user.avatar;
   };
   async function bindProfile() {
-    const inp = $("#uname"), save = $("#unameSave"), msg = $("#unameMsg");
+    const inp = $("#handle"), save = $("#handleSave"), msg = $("#handleMsg");
     if (!inp) return;
     const base = msg.textContent;
     inp.addEventListener("input", () => { save.disabled = inp.value.trim() === state.user.username || !/^[a-z0-9_]{3,20}$/i.test(inp.value.trim()); msg.textContent = base; msg.style.color = ""; });
-    $("#unameForm").addEventListener("submit", async (e) => {
+    $("#handleForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (save.disabled) return;
       save.disabled = true;
