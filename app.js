@@ -470,6 +470,10 @@
       // The direction depends on the word's state: gray (new) = shown in German, you translate to English; orange =
       // shown in English, you WRITE the German; green = either way, 50/50. Questions come in a random order.
       const picked = prioritySample(pool, st, (w) => 1 / (1 + rt(w) * 0.3), n); // gray first, then orange, then green
+      // Keep a tiny log of what each exam picked (word id + its state at that moment), so a surprising exam can be checked later.
+      const log = state.progress.data.examLog || [];
+      log.unshift({ t: Date.now(), topic: topicId, picks: picked.map((w) => [w.id, st(w)]) });
+      state.progress.data.examLog = log.slice(0, 5); saveProgress();
       const writesGerman = (w) => (st(w) === 0 ? false : st(w) === 1 ? true : Math.random() < 0.5);
       const everyWord = allWords();
       // English -> German: besides the word itself, accept any other German word that also means the shown English
