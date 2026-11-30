@@ -181,7 +181,9 @@
     const de2en = q.kind === "word" && q.dir === "de-en", f = de2en ? stripEn : norm;
     const t = f(typed);
     const lenient = de2en && q.plural; // only nouns that exist in the plural alone (Eltern, Geschwister...) accept singular or plural; dog is not dogs
-    return !!t && q.answers.some((a) => (lenient ? numberForms(f(a)).has(t) : f(a) === t));
+    // A bracketed hint in an answer is optional: "goodbye (on the phone)" also accepts "goodbye" (never type the brackets).
+    const answers = de2en ? q.answers.flatMap((a) => [a, a.replace(/\s*\([^)]*\)/g, "").trim()]) : q.answers;
+    return !!t && answers.some((a) => (lenient ? numberForms(f(a)).has(t) : f(a) === t));
   };
 
   /* ---------- social (social.js): profile, friends, groups, feed ---------- */
