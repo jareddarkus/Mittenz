@@ -1,0 +1,148 @@
+places|die Stadt|city; town
+places|das Dorf|village
+places|das Land|country; land; countryside
+places|die Straße|street; road
+places|der Platz|square; place; seat
+places|die Ecke|corner
+places|der Ort|place; location; town
+places|die Mitte|middle; center
+places|die Bank|bank; bench
+places|die Post|post office; mail; post
+places|die Polizei|police
+places|die Schule|school
+places|der Kindergarten|kindergarten; preschool
+places|das Kino|cinema; movie theater; movies
+places|das Café|cafe; coffee shop
+places|das Lokal|restaurant; pub; bar
+places|das Restaurant|restaurant
+places|das Hotel|hotel
+places|die Disco|disco; club; nightclub
+places|das Schwimmbad|swimming pool; pool
+places|die Bäckerei|bakery
+places|das Geschäft|shop; store; business
+places|der Laden|shop; store
+places|der Kiosk|kiosk; newsstand
+places|das Reisebüro|travel agency
+places|die Halle|hall
+places|der Garten|garden; yard
+places|die Autobahn|highway; motorway; freeway
+directions|links|left; on the left
+directions|rechts|right; on the right
+directions|geradeaus|straight ahead; straight on
+directions|oben|up; above; upstairs; at the top
+directions|unten|down; below; downstairs; at the bottom
+directions|hinten|behind; at the back
+directions|hier|here
+directions|da|there; here
+directions|dort|there; over there
+directions|draußen|outside; outdoors
+directions|daneben|next to it; beside it
+directions|weit|far
+directions|der Norden|north
+directions|der Süden|south
+directions|der Osten|east
+directions|der Westen|west
+directions|der Eingang|entrance
+directions|der Ausgang|exit
+directions|die Treppe|stairs; staircase
+directions|der Aufzug|elevator; lift
+directions|der Stock|floor; storey
+directions|das Schild|sign
+home|die Wohnung|apartment; flat
+home|das Haus|house
+home|das Apartment|apartment; flat
+home|das Zimmer|room
+home|das Doppelzimmer|double room
+home|das Einzelzimmer|single room
+home|die Küche|kitchen
+home|das Bad|bathroom; bath
+home|die Dusche|shower
+home|die Toilette|toilet; restroom; bathroom
+home|der Balkon|balcony
+home|das Bett|bed
+home|der Tisch|table
+home|der Schrank|cupboard; closet; wardrobe
+home|das Sofa|sofa; couch
+home|der Kühlschrank|fridge; refrigerator
+home|der Herd|stove; cooker
+home|das Licht|light
+home|die Möbel|furniture
+home|der Raum|room; space
+home|die Miete|rent
+home|mieten|to rent
+home|vermieten|to rent out; to let
+home|der Vermieter|landlord|die Vermieterin
+home|umziehen|to move; to move house
+home|der Schlüssel|key
+classroom|das Papier|paper
+personal|die Papiere|papers; documents
+meals|das Essen|food; meal
+meals|das Frühstück|breakfast
+meals|frühstücken|to have breakfast
+meals|die Speisekarte|menu
+meals|die Rechnung|bill; check; invoice
+meals|das Getränk|drink; beverage
+meals|das Glas|glass; jar
+meals|die Flasche|bottle
+meals|bitter|bitter
+meals|die Halbpension|half board
+meals|grillen|to grill; to barbecue
+meals|bestellen|to order
+food|das Brötchen|bread roll; roll
+food|die Butter|butter
+food|der Schinken|ham
+food|das Hähnchen|chicken
+food|die Pommes frites|french fries; fries; chips
+food|das Gemüse|vegetables; vegetable
+food|das Obst|fruit
+food|die Lebensmittel|groceries; food
+food|das Öl|oil
+food|das Salz|salt
+food|die Tomate|tomato
+money|das Geld|money
+money|der Euro|euro
+money|der Cent|cent
+money|bar|cash; in cash
+money|die Kasse|checkout; cash register; till
+money|die Kreditkarte|credit card
+money|das Konto|account; bank account
+money|überweisen|to transfer; to wire
+money|bezahlen|to pay
+money|zahlen|to pay
+money|der Preis|price; prize
+money|kosten|to cost
+money|teuer|expensive
+money|billig|cheap
+money|günstig|cheap; good value; favorable
+money|das Angebot|offer; special offer
+money|verdienen|to earn
+money|der Automat|machine; vending machine; ticket machine
+shopping|kaufen|to buy
+shopping|verkaufen|to sell
+shopping|einkaufen|to shop; to go shopping
+shopping|der Verkäufer|sales assistant; salesman; seller|die Verkäuferin
+shopping|die Kleidung|clothes; clothing
+shopping|die Jacke|jacket
+shopping|der Schuh|shoe
+shopping|die Größe|size
+shopping|die Tasche|bag; pocket; handbag
+shopping|das Geschenk|gift; present
+shopping|das Gewicht|weight
+meals|schmecken|to taste
+measures|der Meter|meter; metre
+measures|der Zentimeter|centimeter; centimetre
+measures|der Kilometer|kilometer; kilometre
+measures|das Kilo|kilo; kilogram
+measures|das Gramm|gram
+measures|das Pfund|pound; half a kilo
+measures|der Liter|liter; litre
+measures|das Grad|degree
+measures|das Prozent|percent; per cent
+measures|viel|much; many; a lot
+measures|wenig|little; few; not much
+measures|mehr|more
+measures|beide|both
+measures|alle|all; everyone
+measures|ein bisschen|a little; a bit
+measures|circa|approximately; about; around
+measures|meiste|most

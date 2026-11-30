@@ -1,0 +1,218 @@
+verbs-basic|sein|to be
+verbs-basic|haben|to have
+verbs-basic|werden|to become; to get
+verbs-basic|machen|to do; to make
+verbs-basic|tun|to do
+verbs-basic|geben|to give
+verbs-basic|nehmen|to take
+verbs-basic|bekommen|to get; to receive
+verbs-basic|kriegen|to get; to receive
+verbs-basic|brauchen|to need
+verbs-basic|finden|to find; to think
+verbs-basic|suchen|to look for; to search
+verbs-basic|heißen|to be called; to be named
+verbs-basic|wohnen|to live; to reside
+verbs-basic|leben|to live
+verbs-basic|das Leben|life
+verbs-basic|benutzen|to use
+verbs-basic|helfen|to help
+verbs-basic|die Hilfe|help
+verbs-basic|warten|to wait
+verbs-basic|bleiben|to stay; to remain
+verbs-basic|sich kümmern|to take care of; to look after
+verbs-basic|fehlen|to be missing; to lack
+verbs-basic|dauern|to last; to take (time)
+verbs-basic|gewinnen|to win
+verbs-basic|halten|to hold; to stop
+verbs-basic|gehören|to belong to
+verbs-basic|empfehlen|to recommend
+verbs-basic|anbieten|to offer
+verbs-basic|abgeben|to hand in; to give; to drop off
+verbs-modal|können|can; to be able to
+verbs-modal|müssen|must; to have to
+verbs-modal|dürfen|may; to be allowed to
+verbs-modal|wollen|to want
+verbs-modal|sollen|should; to be supposed to
+verbs-modal|möchten|would like
+verbs-modal|mögen|to like
+verbs-modal|lieben|to love
+verbs-modal|gern|gladly; with pleasure; happily
+verbs-modal|lieber|rather; preferably
+verbs-modal|gefallen|to please; to like
+verbs-modal|erlauben|to allow; to permit
+verbs-modal|verboten|forbidden; prohibited
+verbs-modal|möglich|possible
+verbs-modal|sich freuen|to be glad; to be pleased; to look forward to
+verbs-move|gehen|to go; to walk
+verbs-move|kommen|to come
+verbs-move|mitkommen|to come along
+verbs-move|mitnehmen|to take along; to take with you
+verbs-move|bringen|to bring; to take
+verbs-move|mitbringen|to bring along
+verbs-move|holen|to fetch; to get
+verbs-move|abholen|to pick up; to collect
+verbs-move|zurück|back
+verbs-move|sitzen|to sit
+verbs-move|stehen|to stand
+verbs-move|liegen|to lie; to be located
+verbs-move|legen|to lay; to put (down)
+verbs-move|stellen|to put; to place
+verbs-move|öffnen|to open
+verbs-move|schließen|to close; to shut
+verbs-move|treffen|to meet
+verbs-move|besuchen|to visit
+verbs-move|ausziehen|to move out; to take off
+verbs-daily|aufstehen|to get up; to stand up
+verbs-daily|schlafen|to sleep
+verbs-daily|sich waschen|to wash; to wash oneself
+verbs-daily|sich duschen|to take a shower; to shower
+verbs-daily|baden|to bathe; to swim; to take a bath
+verbs-daily|sich anziehen|to get dressed; to put on
+verbs-daily|essen|to eat
+verbs-daily|trinken|to drink
+verbs-daily|kochen|to cook
+verbs-daily|anfangen|to begin; to start
+verbs-daily|beginnen|to begin; to start
+verbs-daily|aufhören|to stop; to quit; to finish
+verbs-daily|enden|to end
+verbs-daily|hören|to hear; to listen
+verbs-daily|sehen|to see
+verbs-daily|riechen|to smell
+verbs-daily|aussehen|to look; to appear
+verbs-talk|sagen|to say; to tell
+verbs-talk|sprechen|to speak; to talk
+verbs-talk|fragen|to ask
+verbs-talk|erzählen|to tell; to narrate
+verbs-talk|bitten|to ask; to request
+verbs-talk|danken|to thank
+verbs-talk|die Bitte|request
+verbs-talk|der Dank|thanks; gratitude
+verbs-talk|das Gespräch|conversation; talk
+verbs-talk|der Gruß|greeting; regards
+verbs-talk|entschuldigen|to excuse; to apologize
+verbs-talk|verstehen|to understand
+verbs-talk|wissen|to know
+verbs-talk|kennen|to know (a person or place)
+verbs-talk|kennenlernen|to get to know; to meet
+verbs-talk|glauben|to believe; to think
+verbs-talk|sich vorstellen|to introduce oneself; to imagine
+verbs-talk|die Einladung|invitation
+describe|alt|old
+describe|neu|new
+describe|jung|young
+describe|groß|big; tall; large
+describe|klein|small; little; short
+describe|lang|long
+describe|kurz|short; brief
+describe|breit|wide; broad
+describe|hoch|high; tall
+describe|hell|bright; light
+describe|laut|loud
+describe|leise|quiet; soft; quietly
+describe|schnell|fast; quick; quickly
+describe|langsam|slow; slowly
+describe|schwer|heavy; difficult; hard
+describe|leicht|light; easy
+describe|einfach|simple; easy
+describe|fertig|ready; finished; done
+describe|frei|free; vacant
+describe|geöffnet|open
+describe|geschlossen|closed
+describe|ruhig|quiet; calm
+describe|normal|normal
+describe|klar|clear; of course
+describe|international|international
+describe|kulturell|cultural
+describe|gültig|valid
+describe|ausländisch|foreign
+feelings|gut|good; well
+feelings|schlecht|bad; poor
+feelings|besser|better
+feelings|beste|best
+feelings|schön|beautiful; nice; pretty
+feelings|wunderbar|wonderful
+feelings|lustig|funny; fun
+feelings|böse|angry; evil; mean
+feelings|glücklich|happy; lucky
+feelings|zufrieden|satisfied; content; pleased
+feelings|wichtig|important
+feelings|bekannt|well-known; known; familiar
+feelings|fremd|foreign; strange; unfamiliar
+feelings|eilig|urgent; hurried; in a hurry
+feelings|herzlich|warm; cordial; heartfelt
+feelings|lieb|dear; sweet; nice
+feelings|leider|unfortunately; sadly
+feelings|letzte|last
+feelings|nächste|next
+questions|wer|who
+questions|was|what
+questions|wo|where
+questions|woher|where from
+questions|wohin|where to
+questions|wann|when
+questions|warum|why
+questions|wie|how
+questions|wie viel|how much; how many
+questions|welcher|which|welche; welches
+questions|was für ein|what kind of; what sort of
+pronouns|ich|i
+pronouns|du|you (informal); you
+pronouns|er|he; it
+pronouns|sie|she; they
+pronouns|es|it
+pronouns|wir|we
+pronouns|ihr|you (plural); you all; you
+pronouns|Sie|you (formal); you
+pronouns|mein|my
+pronouns|dein|your (informal); your
+pronouns|unser|our
+pronouns|euer|your (plural); your
+pronouns|man|one; you; people (in general)
+pronouns|sich|oneself; himself; herself; themselves
+pronouns|dich|you (object); you
+pronouns|dir|to you
+pronouns|ihm|to him
+pronouns|ihn|him
+pronouns|jeder|every; each; everyone|jede; jedes
+pronouns|dieser|this|diese; dieses
+pronouns|andere|other; another
+pronouns|nichts|nothing
+pronouns|kein|no; not a; not any
+prepositions|ab|from; starting from
+prepositions|an|at; on; to
+prepositions|auf|on; onto; up
+prepositions|aus|from; out of
+prepositions|bei|at; with; near
+prepositions|bis|until; till; by; to
+prepositions|durch|through
+prepositions|für|for
+prepositions|gegen|against; around (time)
+prepositions|in|in; into
+prepositions|mit|with
+prepositions|nach|after; to; according to
+prepositions|ohne|without
+prepositions|über|over; about; above
+prepositions|um|around; at; for
+prepositions|unter|under; among; below
+prepositions|von|from; of; by
+prepositions|vor|in front of; before; ago
+prepositions|zu|to; at; too
+prepositions|zwischen|between
+connectors|und|and
+connectors|oder|or
+connectors|aber|but
+connectors|denn|because; for
+connectors|also|so; therefore; well
+connectors|dann|then
+connectors|so|so; like this; this way
+connectors|auch|also; too
+connectors|nur|only; just
+connectors|sehr|very
+connectors|nicht|not
+connectors|ja|yes
+connectors|nein|no
+connectors|vielleicht|maybe; perhaps
+connectors|gleich|same; equal; right away
+connectors|allein|alone
+connectors|zusammen|together
+connectors|weiter|further; on

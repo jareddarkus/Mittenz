@@ -1,0 +1,178 @@
+transport|das Auto|car
+transport|der Bus|bus
+transport|die Bahn|train; railway; tram
+transport|die S-Bahn|commuter train; suburban train; s-bahn
+transport|die Straßenbahn|tram; streetcar
+transport|das Taxi|taxi; cab
+transport|der Zug|train
+transport|das Fahrrad|bicycle; bike
+transport|der Lkw|truck; lorry
+transport|das Flugzeug|airplane; plane; aeroplane
+transport|der Flughafen|airport
+transport|der Bahnhof|train station; station; railway station
+transport|der Bahnsteig|platform
+transport|das Gleis|track; platform
+transport|die Haltestelle|stop; bus stop
+transport|die Fahrkarte|ticket
+transport|das Ticket|ticket
+transport|der Fahrer|driver|die Fahrerin
+transport|die Abfahrt|departure
+transport|die Ankunft|arrival
+transport|der Abflug|departure (flight); take-off
+transport|abfahren|to depart; to leave; to drive off
+transport|abfliegen|to take off; to fly off; to depart
+transport|ankommen|to arrive
+transport|einsteigen|to get on; to get in; to board
+transport|aussteigen|to get off; to get out
+transport|fahren|to drive; to go; to ride
+transport|fliegen|to fly
+transport|Rad fahren|to cycle; to ride a bike
+transport|laufen|to run; to walk
+travel|reisen|to travel
+travel|die Reise|trip; journey; travel
+travel|der Reiseführer|travel guide; guidebook
+travel|der Koffer|suitcase
+travel|das Gepäck|luggage; baggage
+travel|der Zoll|customs
+travel|das Ausland|abroad; foreign country
+travel|der Urlaub|vacation; holiday
+travel|der Ausflug|trip; excursion; outing
+travel|die Sehenswürdigkeit|sight; attraction; tourist attraction
+travel|die Führung|guided tour; tour
+travel|besichtigen|to visit; to tour; to sightsee
+travel|der Eintritt|admission; entry; entrance fee
+travel|die Rezeption|reception; front desk
+travel|übernachten|to stay overnight; to spend the night
+travel|besetzt|occupied; busy; taken
+travel|der Prospekt|brochure; leaflet
+work|die Arbeit|work; job
+work|arbeiten|to work
+work|der Arbeitsplatz|workplace; job
+work|arbeitslos|unemployed
+work|der Beruf|profession; occupation; job
+work|der Chef|boss|die Chefin
+work|der Kollege|colleague; coworker|die Kollegin
+work|die Firma|company; firm
+work|der Job|job
+work|das Praktikum|internship
+work|die Stelle|job; position; place
+work|selbstständig|self-employed; independent
+work|der Beamte|civil servant; official|die Beamtin
+work|die Hausfrau|housewife
+work|der Hausmann|house husband; househusband
+work|der Verein|club; association
+work|die Maschine|machine
+work|reparieren|to repair; to fix
+work|die Reparatur|repair
+work|kaputt|broken
+school|der Lehrer|teacher|die Lehrerin
+school|der Schüler|pupil; student; school student|die Schülerin
+school|der Student|university student; student|die Studentin
+school|studieren|to study; to study at university
+school|das Studium|studies; university studies
+school|der Kurs|course
+school|die Klasse|class; grade
+school|der Unterricht|lessons; class; teaching
+school|lernen|to learn; to study
+school|die Hausaufgabe|homework
+school|die Prüfung|exam; test
+school|der Test|test
+school|die Sprache|language
+school|das Wort|word
+school|der Satz|sentence
+school|der Text|text
+school|das Thema|topic; subject; theme
+school|das Buch|book
+school|der Bleistift|pencil
+school|der Kugelschreiber|pen; ballpoint pen
+school|der Buchstabe|letter
+school|buchstabieren|to spell
+school|lesen|to read
+school|schreiben|to write
+classroom|die Aufgabe|task; exercise; assignment
+classroom|die Frage|question
+classroom|die Antwort|answer
+classroom|antworten|to answer
+classroom|die Lösung|solution; answer
+classroom|das Beispiel|example
+classroom|zum Beispiel|for example; for instance
+classroom|der Fehler|mistake; error
+classroom|richtig|correct; right
+classroom|falsch|wrong; false; incorrect
+classroom|das Ergebnis|result
+classroom|die Aussage|statement
+classroom|ankreuzen|to tick; to check; to mark with a cross
+classroom|der Bogen|sheet; form
+classroom|wiederholen|to repeat
+classroom|erklären|to explain
+classroom|bedeuten|to mean
+classroom|die Information|information
+classroom|die Auskunft|information; inquiry
+classroom|das Papier|paper
+post|der Brief|letter
+post|die Briefmarke|stamp
+post|der Absender|sender
+post|der Empfänger|recipient; receiver
+post|die Vorwahl|area code; dialing code
+post|das Telefon|telephone; phone
+post|telefonieren|to phone; to make a call; to call
+post|das Handy|mobile phone; cell phone; cellphone
+post|anrufen|to call; to phone
+post|der Anruf|call; phone call
+post|der Anrufbeantworter|answering machine; voicemail
+post|der Anschluss|connection; line
+post|das Fax|fax
+post|die Ansage|announcement; message
+post|die Durchsage|announcement
+post|schicken|to send
+post|die Karte|card; ticket; map
+media|der Computer|computer
+media|das Internet|internet
+media|die E-Mail|email; e-mail
+media|der Drucker|printer
+media|drucken|to print
+media|anklicken|to click
+media|das Foto|photo; picture
+media|das Bild|picture; image
+media|die CD|cd
+media|der Film|film; movie
+media|fernsehen|to watch tv; to watch television
+media|die Zeitung|newspaper
+media|die Anzeige|advertisement; ad; notice
+media|das Lied|song
+media|drücken|to press; to push
+media|ausmachen|to turn off; to switch off
+media|anmachen|to turn on; to switch on
+media|automatisch|automatic; automatically
+freetime|die Freizeit|free time; leisure time
+freetime|das Hobby|hobby
+freetime|der Sport|sport; sports
+freetime|der Fußball|soccer; football
+freetime|spielen|to play
+freetime|tanzen|to dance
+freetime|schwimmen|to swim
+freetime|wandern|to hike
+freetime|die Party|party
+freetime|feiern|to celebrate; to party
+freetime|der Geburtstag|birthday
+freetime|die Einladung|invitation
+freetime|einladen|to invite
+freetime|der Glückwunsch|congratulations; best wishes
+freetime|gratulieren|to congratulate
+freetime|lachen|to laugh
+freetime|das Glück|luck; happiness
+freetime|rauchen|to smoke
+freetime|die Zigarette|cigarette
+nature|das Wetter|weather
+nature|die Sonne|sun
+nature|der Regen|rain
+nature|regnen|to rain
+nature|der Wind|wind
+nature|scheinen|to shine; to seem
+nature|der Baum|tree
+nature|die Blume|flower
+nature|der See|lake
+nature|das Meer|sea; ocean
+nature|die Welt|world
+nature|das Feuer|fire
+nature|die Heimat|home; homeland; home country

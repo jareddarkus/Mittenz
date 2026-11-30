@@ -42,20 +42,26 @@ def polish_to_mp3(src, dest, extra_in=()):
                     "-codec:a", "libmp3lame", "-b:a", "56k", str(dest)], check=True)
 
 # ---------- engine: edge (Microsoft neural voices) ----------
-async def edge_make(items, voice, rate, pitch):
+async def edge_make(items, voice, rate, pitch, workers=6):
     import edge_tts
     proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
-    with tempfile.TemporaryDirectory() as tmp:
-        for i, (text, dest) in enumerate(items, 1):
-            raw = Path(tmp) / "raw.mp3"
-            for attempt in range(4):
+    sem = asyncio.Semaphore(workers)  # several clips at a time: a few seconds each, so this is much faster
+    done = 0
+    async def one(text, dest, tmp):
+        nonlocal done
+        raw = Path(tmp) / (dest.stem + ".raw.mp3")
+        async with sem:
+            for attempt in range(5):
                 try:
                     await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, proxy=proxy).save(str(raw)); break
-                except Exception as e:
-                    if attempt == 3: raise
-                    await asyncio.sleep(1.5)
-            polish_to_mp3(raw, dest)
-            print(f"[{i}/{len(items)}] {text}")
+                except Exception:
+                    if attempt == 4: raise
+                    await asyncio.sleep(1.5 * (attempt + 1))
+        await asyncio.get_running_loop().run_in_executor(None, polish_to_mp3, raw, dest)
+        done += 1
+        print(f"[{done}/{len(items)}] {text}", flush=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        await asyncio.gather(*(one(t, d, tmp) for t, d in items))
 
 # ---------- engine: piper (offline) ----------
 def fetch_piper_voice(voice):

@@ -444,6 +444,8 @@
   }
 
   /* ---------- quiz engine ---------- */
+  // The complete correct sentence for feedback and for reading aloud: blank filled, without the "(infinitive)" hint.
+  const fullSentence = (q) => q.text.replace("___", q.display).replace(/\s*\([^)]*\)\s*$/, "");
   const fullTopics = (kind) => new Set((kind === "words" ? D.vocab : D.grammar)
     .filter((t) => (kind === "words" ? counts(t).known === t.words.length : gramCounts(t).known === t.exercises.length)).map((t) => t.id));
   function startQuiz(kind, topicId) {
@@ -477,7 +479,7 @@
         });
     }
     if (!qs.length) return go(kind, true);
-    prefetchClips(qs.map((q) => (q.kind === "gram" ? q.text.replace("___", q.display) : q.dir === "de-en" ? q.prompt : q.display))); // the recordings are ready before they are needed
+    prefetchClips(qs.map((q) => (q.kind === "gram" ? fullSentence(q) : q.dir === "de-en" ? q.prompt : q.display))); // the recordings are ready before they are needed
     state.lesson = { doneBefore: fullTopics(kind), kind, topicId, qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: backFor(kind, topicId) };
     window.addEventListener("keydown", onKey);
     document.documentElement.classList.add("lesson-lock");
@@ -923,14 +925,14 @@
     if (ok) L.correct++;
     record(q, ok);
     clearTimeout(repeatTimer);
-    const shown = q.kind === "gram" ? q.text.replace("___", q.display) : q.display;
+    const shown = q.kind === "gram" ? fullSentence(q) : q.display;
     const bottom = $("#bottom");
     bottom.className = "lesson-bottom " + (ok ? "good" : "bad");
     // Counted as correct, but if the spelling isn't exact (capital letters, umlauts) show the exact form.
     const tip = ok ? spellingNotice(q, L.typed) : "";
     // With a spelling correction the panel shows only the correction (no praise word): less to read.
     const heading = ok ? (tip ? "" : pick(PRAISE)) : "Correct answer:";
-    const say = q.kind === "gram" ? q.text.replace("___", q.display) : q.dir === "en-de" ? q.display : ""; // German to read aloud
+    const say = q.kind === "gram" ? fullSentence(q) : q.dir === "en-de" ? q.display : ""; // German to read aloud
     bottom.innerHTML = `<div class="fb"><div>${heading ? `<strong>${heading}</strong>` : ""}${ok ? tip : `<div class="fb-ans">${esc(shown)}</div>`}${say ? speakBtn(say, "fb-speak") : ""}</div>
       <button class="btn ${ok ? "btn-green" : "btn-red"}" id="next" type="button">Continue</button></div>`;
     $("#next").onclick = next;

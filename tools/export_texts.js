@@ -10,7 +10,7 @@ D.vocab.forEach((t) => t.words.forEach((w) => out.add(w.de)));
 D.grammar.forEach((t) => t.exercises.forEach((e) => {
   const text = e.text.replace(/___(\s+___)+/g, "___"); // same normalisation as startQuiz in app.js
   const start = /^\s*___/.test(text); // a blank at the start means the answer is capitalized in the app
-  out.add(text.replace("___", start ? capFirst(e.answers[0]) : e.answers[0]));
+  out.add(text.replace("___", start ? capFirst(e.answers[0]) : e.answers[0]).replace(/\s*\([^)]*\)\s*$/, "")); // the "(infinitive)" hint is not read aloud
 }));
 out.add("Hallo! Willkommen bei Mittenz."); // Profile > Voice test button
 out.add("Hallo!");
