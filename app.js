@@ -704,23 +704,34 @@
   // With an emotion (inside an exam) the cat talks exactly while the voice speaks: its mouth starts moving when the
   // sound starts and stops when it ends, so the animation and the audio stay together.
   let speechId = 0;
+  // The recorded voice is the only one the owner wants to hear. The device voice is a last resort that speaks ONLY when the
+  // recording itself cannot be loaded or played (never when the browser merely blocked auto-play, never after a recording
+  // has started, never for an interrupted request), so one word is never said twice.
+  const clipPlaying = () => !voiceEl.paused && !voiceEl.ended && voiceEl.currentTime > 0;
   function playClip(text, emotion, id) { // must run synchronously inside the tap (no waiting before play())
     voiceUnlocked = true;
-    voiceEl.onplaying = () => { if (id === speechId && emotion) talkStart(emotion, ((isFinite(voiceEl.duration) && voiceEl.duration) || 2) * 1000 + 400); };
+    let started = false;
+    const fallback = () => { if (id === speechId && !started && !clipPlaying()) speakSynth(text, emotion, id); };
+    voiceEl.onplaying = () => {
+      started = true;
+      if (synth) { try { synth.cancel(); } catch {} } // never both voices
+      if (id === speechId && emotion) talkStart(emotion, ((isFinite(voiceEl.duration) && voiceEl.duration) || 2) * 1000 + 400);
+    };
     voiceEl.onended = () => { if (id === speechId && emotion) talkStop(); };
-    voiceEl.onerror = () => { if (id === speechId) speakSynth(text, emotion, id); }; // the file would not load: device voice
+    voiceEl.onerror = fallback; // the file would not load: device voice
     voiceEl.src = clipBlob.get(text) || "assets/audio/" + clips[text];
     const p = voiceEl.play();
-    if (p && p.catch) p.catch(() => { if (id === speechId) speakSynth(text, emotion, id); }); // the browser refused: device voice
+    if (p && p.catch) p.catch((e) => { if (e && (e.name === "NotSupportedError" || e.name === "EncodingError")) fallback(); }); // blocked (NotAllowed) or interrupted (Abort): stay quiet, the speaker button works
   }
   function speakSynth(text, emotion, id) {
     if (!synth || !text) return;
+    if (id !== speechId || clipPlaying()) return; // a newer request or a recording is already speaking
     try {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "de-DE"; if (deVoice) u.voice = deVoice; u.rate = 0.92;
       if (emotion) {
         let started = false;
-        u.onstart = () => { started = true; if (id === speechId) talkStart(emotion, Math.min(10000, 1500 + text.length * 120)); };
+        u.onstart = () => { started = true; if (id !== speechId || clipPlaying()) { try { synth.cancel(); } catch {} return; } talkStart(emotion, Math.min(10000, 1500 + text.length * 120)); };
         u.onend = u.onerror = () => { if (id === speechId) talkStop(); };
         // only if the voice never reports that it started (1.5 s), fall back to the short animation; a slow voice start must not make the cat talk early
         setTimeout(() => { if (id === speechId && !started) talk(emotion); }, 1500);
