@@ -628,15 +628,16 @@
     if (ac.state === "suspended") ac.resume().catch(() => {});
     try { SFX[name](); } catch {}
   }
-  const audioStatus = () => (!ac ? "Sound engine: starts with your first tap." : ac.state === "running" ? "Sound engine: ready." : `Sound engine: ${ac.state}. Tap the speaker button once to wake it up.`);
+  const audioStatus = () => `Effects: ${!ac ? "start with your first tap" : ac.state === "running" ? "ready" : ac.state + " (tap the speaker once)"}. Voice: ${voiceUnlocked ? "ready" : "starts with your first tap"}.`;
   document.addEventListener("click", () => setTimeout(() => { const el = $("#audioStatus"); if (el) el.textContent = audioStatus(); }, 700)); // keeps the Profile status line current
   // Clicking Review or Exam (topic buttons, "Exam: all topics", "Take the exam") plays the "open" sound.
   document.addEventListener("pointerdown", (e) => {
-    ensureAudio();
+    ensureAudio(); unlockVoice();
     const t = e.target;
     if (t && t.closest && t.closest(".tc-more a, .all-box .btn, .practice")) play("open");
   }, true);
-  document.addEventListener("keydown", ensureAudio, { once: true, capture: true });
+  document.addEventListener("keydown", () => { ensureAudio(); unlockVoice(); }, { once: true, capture: true });
+  document.addEventListener("click", () => unlockVoice(), true);
 
   /* ---------- voice: reads German aloud with the device's built-in voice (free, no setup) ---------- */
   const SOUND_KEY = "mittenz_sound";
@@ -658,43 +659,47 @@
      device's own voice above. Clips are decoded into Web Audio buffers and prefetched when an exam starts, so they
      start instantly. */
   let clips = null; // text -> file name
-  const clipRaw = new Map(), clipBuf = new Map();
   async function loadClipManifest() {
     try { const r = await fetch("assets/audio/manifest.json?v=" + VERSION); if (r.ok) clips = (await r.json()).clips || null; } catch {}
   }
   const hasClip = (text) => !!(clips && text && clips[text]);
   const voiceOk = (text) => hasClip(text) || synthOk();
-  function getClip(text) { // decoded audio for a text (null if there is none / audio is not unlocked yet)
-    if (!hasClip(text) || !ac) return Promise.resolve(null);
-    if (!clipBuf.has(text)) {
-      if (!clipRaw.has(text)) clipRaw.set(text, fetch("assets/audio/" + clips[text]).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null));
-      clipBuf.set(text, clipRaw.get(text).then((d) => (d ? new Promise((res, rej) => ac.decodeAudioData(d.slice(0), res, rej)) : null)).catch(() => null));
-    }
-    return clipBuf.get(text);
+  /* The recordings play through ONE shared <audio> element (the most compatible way on iPhone and Safari: the first tap
+     unlocks it, after that every later clip may start by itself, e.g. the German prompt that appears with a new question).
+     Clips are downloaded ahead into memory (blob URLs) so they start instantly. */
+  const voiceEl = new Audio();
+  voiceEl.preload = "auto";
+  const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+  let voiceUnlocked = false;
+  function unlockVoice() { // called on the first tap / key press: lets the page play sounds later without a tap
+    if (voiceUnlocked) return;
+    voiceUnlocked = true;
+    try { voiceEl.src = SILENT_WAV; const p = voiceEl.play(); if (p && p.catch) p.catch(() => { voiceUnlocked = false; }); } catch { voiceUnlocked = false; }
   }
-  const prefetchClips = (texts) => texts.forEach((t) => { getClip(t); });
-  let curClip = null;
+  const clipBlob = new Map(); // text -> blob URL (null while downloading)
+  function prefetchClips(texts) {
+    texts.forEach((t) => {
+      if (!hasClip(t) || clipBlob.has(t)) return;
+      clipBlob.set(t, null);
+      fetch("assets/audio/" + clips[t]).then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) clipBlob.set(t, URL.createObjectURL(b)); else clipBlob.delete(t); }).catch(() => clipBlob.delete(t));
+    });
+  }
   function stopSpeech() {
     clearInterval(talkLoop); clearTimeout(talkSafety); talkLoop = null; // the cat stops talking the moment the sound is stopped
     if (synth) { try { synth.cancel(); } catch {} }
-    if (curClip) { try { curClip.onended = null; curClip.stop(); } catch {} curClip = null; }
+    try { voiceEl.onplaying = voiceEl.onended = voiceEl.onerror = null; voiceEl.pause(); } catch {}
   }
   // With an emotion (inside an exam) the cat talks exactly while the voice speaks: its mouth starts moving when the
   // sound starts and stops when it ends, so the animation and the audio stay together.
   let speechId = 0;
-  async function playClip(text, emotion, id) {
-    const buf = await getClip(text);
-    if (!buf) return false;
-    if (id !== speechId) return true; // a newer sound replaced this one while it loaded
-    if (ac.state !== "running") { try { await Promise.race([ac.resume(), new Promise((r) => setTimeout(r, 600))]); } catch {} } // never wait forever for a stuck engine
-    if (id !== speechId) return true;
-    if (ac.state !== "running") return false; // the phone did not unlock audio: use the device voice instead (and do not animate a silent cat)
-    const src = ac.createBufferSource();
-    src.buffer = buf; src.connect(ac.destination);
-    src.onended = () => { if (curClip === src) curClip = null; if (id === speechId && emotion) talkStop(); };
-    curClip = src; src.start();
-    if (emotion) talkStart(emotion, buf.duration * 1000 + 300); // talks for exactly as long as the recording
-    return true;
+  function playClip(text, emotion, id) { // must run synchronously inside the tap (no waiting before play())
+    voiceUnlocked = true;
+    voiceEl.onplaying = () => { if (id === speechId && emotion) talkStart(emotion, ((isFinite(voiceEl.duration) && voiceEl.duration) || 2) * 1000 + 400); };
+    voiceEl.onended = () => { if (id === speechId && emotion) talkStop(); };
+    voiceEl.onerror = () => { if (id === speechId) speakSynth(text, emotion, id); }; // the file would not load: device voice
+    voiceEl.src = clipBlob.get(text) || "assets/audio/" + clips[text];
+    const p = voiceEl.play();
+    if (p && p.catch) p.catch(() => { if (id === speechId) speakSynth(text, emotion, id); }); // the browser refused: device voice
   }
   function speakSynth(text, emotion, id) {
     if (!synth || !text) return;
@@ -715,10 +720,7 @@
     if (!text) return;
     const id = ++speechId;
     stopSpeech();
-    if (hasClip(text)) {
-      ensureAudio();
-      playClip(text, emotion, id).then((ok) => { if (!ok && id === speechId) speakSynth(text, emotion, id); }); // no audio engine yet: device voice
-    } else speakSynth(text, emotion, id);
+    if (hasClip(text)) playClip(text, emotion, id); else speakSynth(text, emotion, id);
   }
   const autoSpeak = (text, emotion) => { if (soundOn() && voiceOk(text)) speak(text, emotion); };
   const willSpeak = (text) => !!text && soundOn() && voiceOk(text);
