@@ -718,3 +718,9 @@ table.conj { width: 100%; border-collapse: collapse; margin-top: 8px; }
 .conj td.pn { width: 38%; color: var(--muted); font-size: 15px; }
 .conj td.fm { font-weight: 800; }
 .conj .speak { vertical-align: middle; margin-left: 8px; }
+
+/* The tab dock never resizes or pops when you switch tabs: only the colors change (owner: "it enlarges for half a second"). */
+.tab, .tab svg { transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), color 0.2s var(--ease); }
+.tab:active { transform: none; opacity: 0.85; }
+.tab.active svg { transform: none; }
+.tab.pop svg { animation: none; }
