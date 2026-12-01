@@ -599,7 +599,7 @@
     talkTimer = setTimeout(step, delay);
   }
   function preloadMascots() { // so frame swaps never flicker
-    ["Normal", "Decisive", "Excited"].forEach((e) => [1, 2, 3].forEach((n) => { new Image().src = frameSrc(e, n); }));
+    window.__mascotImgs = ["Normal", "Decisive", "Excited"].flatMap((e) => [1, 2, 3].map((n) => { const im = new Image(); im.src = frameSrc(e, n); if (im.decode) im.decode().catch(() => {}); return im; })); // kept referenced so the browser does not drop them
   }
 
   /* ---------- sound effects: synthesized in the browser (Web Audio oscillators, no audio files) ----------
@@ -655,7 +655,8 @@
   const SOUND_KEY = "mittenz_sound";
   const soundOn = () => store.get(SOUND_KEY) !== "off"; // auto-play on/off (the speaker buttons always work)
   const synth = window.speechSynthesis || null;
-  let deVoice = null, voicesLoaded = false;
+  let deVoice = null, voicesLoaded = false, synthUsed = false; // synthUsed: speechSynthesis.cancel() can freeze a Mac for a moment, so it is only called after the device voice really spoke
+  const cancelSynth = () => { if (synth && synthUsed) { try { synth.cancel(); } catch {} } };
   function pickVoice() {
     if (!synth) return;
     const vs = synth.getVoices() || [];
@@ -698,7 +699,7 @@
   }
   function stopSpeech() {
     clearInterval(talkLoop); clearTimeout(talkSafety); talkLoop = null; // the cat stops talking the moment the sound is stopped
-    if (synth) { try { synth.cancel(); } catch {} }
+    cancelSynth();
     try { voiceEl.onplaying = voiceEl.onended = voiceEl.onerror = null; voiceEl.pause(); } catch {}
   }
   // With an emotion (inside an exam) the cat talks exactly while the voice speaks: its mouth starts moving when the
@@ -714,7 +715,7 @@
     const fallback = () => { if (id === speechId && !started && !clipPlaying()) speakSynth(text, emotion, id); };
     voiceEl.onplaying = () => {
       started = true;
-      if (synth) { try { synth.cancel(); } catch {} } // never both voices
+      cancelSynth(); // never both voices
       if (id === speechId && emotion) talkStart(emotion, ((isFinite(voiceEl.duration) && voiceEl.duration) || 2) * 1000 + 400);
     };
     voiceEl.onended = () => { if (id === speechId && emotion) talkStop(); };
@@ -731,11 +732,12 @@
       u.lang = "de-DE"; if (deVoice) u.voice = deVoice; u.rate = 0.92;
       if (emotion) {
         let started = false;
-        u.onstart = () => { started = true; if (id !== speechId || clipPlaying()) { try { synth.cancel(); } catch {} return; } talkStart(emotion, Math.min(10000, 1500 + text.length * 120)); };
+        u.onstart = () => { started = true; if (id !== speechId || clipPlaying()) { cancelSynth(); return; } talkStart(emotion, Math.min(10000, 1500 + text.length * 120)); };
         u.onend = u.onerror = () => { if (id === speechId) talkStop(); };
         // only if the voice never reports that it started (1.5 s), fall back to the short animation; a slow voice start must not make the cat talk early
         setTimeout(() => { if (id === speechId && !started) talk(emotion); }, 1500);
       }
+      synthUsed = true;
       synth.speak(u);
     } catch {}
   }
