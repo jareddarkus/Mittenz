@@ -401,7 +401,7 @@
         <div class="tc-head"><div class="ico ${c.known === c.total ? "green" : ""}">${t.icon}</div><div class="tc-titles"><h3>${esc(t.name)}</h3><p>${esc(t.de)}</p></div><span class="tc-chev">${I.chev}</span></div>
         ${vb ? vbars(vmCounts(t), c) : pbar(c)}
       </div>
-      <div class="tc-more" id="${more}" inert><div class="tc-more-in"><div class="tc-actions${vb ? " three" : ""}"><a class="btn btn-white" href="#/${kind}/learn/${id}">Review</a>${vb ? `<a class="btn btn-blue" href="#/verbs/meaning/play/${id}">Exam</a><a class="btn btn-green" href="#/verbs/exams/play/${id}">Conjugate</a>` : `<a class="btn btn-green" href="#/${kind}/exams/play/${id}">Exam</a>`}</div></div></div></div>`;
+      <div class="tc-more" id="${more}" inert><div class="tc-more-in"><div class="tc-actions${vb ? " three" : ""}"><a class="btn btn-white" href="#/${kind}/learn/${id}">Review</a>${vb ? `<a class="btn btn-blue" href="#/verbs/meaning/play/${id}">Meaning</a><a class="btn btn-green" href="#/verbs/exams/play/${id}">Conjugate</a>` : `<a class="btn btn-green" href="#/${kind}/exams/play/${id}">Exam</a>`}</div></div></div></div>`;
   };
 
   function setTopicOpen(card, open, quiet) {
@@ -451,7 +451,7 @@
     const list = topicsOf(kind, level);
     if (!list.length) return go(kind, true);
     tabScreen(kind, `${head(level, "#/" + kind, SECTIONS[kind].title)}
-      <div class="all-box">${kind === "verbs" ? `<div class="all-two"><a class="btn btn-blue" href="#/verbs/meaning/play/level-${level}">Exam: all topics</a><a class="btn btn-green" href="#/verbs/exams/play/level-${level}">Conjugate: all topics</a></div>` : `<a class="btn btn-blue" href="#/${kind}/exams/play/level-${level}">Exam: all topics</a>`}</div>
+      <div class="all-box">${kind === "verbs" ? `<div class="all-two"><a class="btn btn-blue" href="#/verbs/meaning/play/level-${level}">Meaning: all topics</a><a class="btn btn-green" href="#/verbs/exams/play/level-${level}">Conjugate: all topics</a></div>` : `<a class="btn btn-blue" href="#/${kind}/exams/play/level-${level}">Exam: all topics</a>`}</div>
       ${list.map((t) => topicCard(kind, t, topicCounts(kind, t))).join("")}`);
   }
 
@@ -503,7 +503,7 @@
       <div class="summary">${pbar(c)}</div>
       ${t.verbs.map(verbCard).join("")}
       <div class="legend"><span class="known"><span class="dot"></span>known</span><span class="prog"><span class="dot"></span>in progress</span><span><span class="dot"></span>not learned yet</span></div>
-      <div class="practice-two"><a class="btn btn-blue practice" href="#/verbs/meaning/play/${t.id}">Exam</a><a class="btn btn-green practice" href="#/verbs/exams/play/${t.id}">Conjugate</a></div>`);
+      <div class="practice-two"><a class="btn btn-blue practice" href="#/verbs/meaning/play/${t.id}">Meaning exam</a><a class="btn btn-green practice" href="#/verbs/exams/play/${t.id}">Conjugate exam</a></div>`);
   }
   // Exam pronouns (always random, never attached to the verb): key -> [label shown, form index, spoken text, hint]
   const PRON = {
