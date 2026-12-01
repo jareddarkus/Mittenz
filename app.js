@@ -795,7 +795,7 @@
         <div class="answer-box" id="box"><input id="answer" class="answer-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></div>${lessonExtras(q)}`;
     }
     render(`<div class="lesson${L.i === 0 ? " enter" : ""}">
-      <header class="lesson-top"><button class="x" id="quit" type="button" aria-label="Quit">${I.close}</button><div class="progress"><div class="fill" style="width:${prevPct}%"></div></div></header>
+      <header class="lesson-top"><button class="x" id="quit" type="button" aria-label="Quit">${I.close}</button><div class="progress"><div class="fill" style="width:${prevPct}%"></div></div><span class="count" aria-label="Question ${L.i + 1} of ${L.qs.length}">${L.i + 1}/${L.qs.length}</span></header>
       <main class="lesson-body"><h2 class="lesson-title">${title}</h2>${body}</main>
       <footer class="lesson-bottom" id="bottom"><button class="btn btn-green" id="check" type="button" disabled>Check</button></footer></div>`);
     L.shift = false;

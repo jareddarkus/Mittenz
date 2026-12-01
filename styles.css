@@ -192,6 +192,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 .x { border: 0; background: none; padding: 0; width: 30px; height: 30px; color: var(--muted); display: flex; align-items: center; justify-content: center; }
 .x svg { width: 26px; height: 26px; stroke-width: 3.2; }
 .progress { flex: 1; height: 16px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.lesson-top .count { font-size: 15px; font-weight: 900; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; }
 .progress .fill { height: 100%; background: var(--green); border-radius: 99px; transition: width 0.4s ease; position: relative; }
 .progress .fill::after { content: ""; position: absolute; left: 8px; right: 8px; top: 4px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.35); }
 .lesson-body { flex: 1; overflow-y: auto; padding: 14px 20px; }
