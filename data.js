@@ -579,8 +579,7 @@
       ["der Film", ["film", "movie"]],
       ["die Zeitung", ["newspaper"]],
       ["die Anzeige", ["advertisement", "ad", "notice"]],
-      ["das Lied", ["song", "tune"]],
-      ["automatisch", ["automatic", "automatically"]],
+            ["automatisch", ["automatic", "automatically"]],
     ]),
     topic("freetime", "Sports & hobbies", "Sport & Hobbys", "⚽", [
       ["die Freizeit", ["free time", "leisure time"]],
@@ -602,11 +601,24 @@
       ["der Ski", ["ski"]],
       ["die Wanderung", ["hike", "walk", "hiking trip"]],
       ["der Tanz", ["dance"]],
-      ["die Musik", ["music"]],
-      ["das Konzert", ["concert"]],
-      ["die Gitarre", ["guitar"]],
-      ["das Klavier", ["piano"]],
       ["das Schach", ["chess"]],
+    ]),
+    topic("music", "Music", "Musik", "🎵", [
+      ["die Musik", ["music"], [], { id: "freetime:die-musik" }],
+      ["das Lied", ["song", "tune"], [], { id: "media:das-lied" }],
+      ["das Konzert", ["concert"], [], { id: "freetime:das-konzert" }],
+      ["die Band", ["band", "music group"]],
+      ["das Instrument", ["instrument", "musical instrument"]],
+      ["die Gitarre", ["guitar"], [], { id: "freetime:die-gitarre" }],
+      ["das Klavier", ["piano"], [], { id: "freetime:das-klavier" }],
+      ["die Geige", ["violin", "fiddle"]],
+      ["das Schlagzeug", ["drums", "drum kit"]],
+      ["die Flöte", ["flute"]],
+      ["die Trompete", ["trumpet"]],
+      ["der Sänger", ["singer"], ["die Sängerin"]],
+      ["die Stimme", ["voice"]],
+      ["der Ton", ["sound", "tone", "note"]],
+      ["das Orchester", ["orchestra"]],
     ]),
     topic("nature", "Nature & weather", "Natur & Wetter", "🌤️", [
       ["das Wetter", ["weather"]],
@@ -767,7 +779,7 @@
     ]),
   ];
   // Order of the topics inside a level (new topics are added anywhere above; this keeps the learning order sensible).
-  const VOCAB_ORDER = ["expressions", "family", "people", "personal", "numbers", "colors", "calendar", "time", "animals", "body", "fruits", "food", "drinks", "meals", "home", "places", "directions", "transport", "travel", "money", "shopping", "measures", "work", "school", "classroom", "post", "media", "freetime", "events", "nature", "pronouns", "questions", "prepositions", "connectors", "describe", "feelings"];
+  const VOCAB_ORDER = ["expressions", "family", "people", "personal", "numbers", "colors", "calendar", "time", "animals", "body", "fruits", "food", "drinks", "meals", "home", "places", "directions", "transport", "travel", "money", "shopping", "measures", "work", "school", "classroom", "post", "media", "freetime", "music", "events", "nature", "pronouns", "questions", "prepositions", "connectors", "describe", "feelings"];
   vocab.sort((a, b) => (VOCAB_ORDER.indexOf(a.id) + 1 || 999) - (VOCAB_ORDER.indexOf(b.id) + 1 || 999));
 
   /* Grammar. Section types: p (html text), table, mittenz (comment from the mascot; mood = mascot file name).
