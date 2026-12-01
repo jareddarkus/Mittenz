@@ -651,7 +651,7 @@
       ["lieb", ["dear", "sweet", "nice"]],
       ["leider", ["unfortunately", "sadly"]],
       ["letzte", ["last"]],
-      ["nächste", ["next"]],
+      ["nächste", ["next"], ["weiter"]],
       ["das Leben", ["life"]],
       ["die Hilfe", ["help"]],
       ["gern", ["gladly", "with pleasure", "happily"]],
@@ -733,7 +733,7 @@
       ["gleich", ["same", "equal", "right away"]],
       ["allein", ["alone"]],
       ["zusammen", ["together"]],
-      ["weiter", ["further", "on"]],
+      ["weiter", ["further", "on", "next"]],
       ["einmal", ["once", "one time"]],
     ]),
     topic("events", "Events & celebrations", "Feste & Feiern", "🎉", [
