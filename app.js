@@ -529,7 +529,7 @@
         return [w.de, ...w.alt, ...same.flatMap((o) => [o.de, ...o.alt])];
       };
       qs = shuffle(picked).map((w) => writesGerman(w)
-        ? { kind: "word", id: w.id, dir: "en-de", prompt: w.en[0], answers: germanFor(w), display: w.de, noun: w.noun }
+        ? { kind: "word", id: w.id, dir: "en-de", prompt: w.en[0], answers: germanFor(w), display: w.show || w.de, noun: w.noun, hint: w.hint }
         : { kind: "word", id: w.id, dir: "de-en", prompt: w.de, answers: w.en, display: w.en[0], noun: w.noun, plural: w.plural });
     } else if (kind === "verbs") {
       // Verb exam: each question is "<random pronoun> ___ (infinitive)" and you write the conjugated verb. The verb's state follows the
@@ -802,7 +802,7 @@
     } else {
       title = q.dir === "de-en" ? 'Write this in <span class="lang-en">English</span>' : 'Write this in <span class="lang-de">German</span>';
       body = `<div class="speech-row">${mascot("Normal1", "md", "", "mascot")}<div class="bubble big${q.dir === "de-en" && voiceOk(q.prompt) ? " with-speak" : ""}"><span>${esc(q.prompt)}${q.plural ? '<em class="pl">pl.</em>' : ""}</span>${q.dir === "de-en" ? speakBtn(q.prompt) : ""}</div></div>
-        ${q.noun && q.dir === "en-de" ? '<p class="hint">Include the article: der, die or das</p>' : ""}
+        ${q.noun && q.dir === "en-de" ? `<p class="hint">${esc(q.hint || "Include the article: der, die or das")}</p>` : ""}
         <div class="answer-box" id="box"><input id="answer" class="answer-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="60" aria-label="Your answer"></div>${lessonExtras(q)}`;
     }
     render(`<div class="lesson${L.i === 0 ? " enter" : ""}">

@@ -19,6 +19,8 @@
       alt: alt || [],
       noun: /^(der|die|das) /.test(german),
       plural: PLURAL_ONLY.has(german),
+      show: (o && o.show) || null, // how the correct answer is shown in an exam (default: de)
+      hint: (o && o.hint) || null, // replaces the "include the article" hint
     })),
   });
 
@@ -231,8 +233,8 @@
       ["neunzig", ["ninety", "90"]],
       ["hundert", ["one hundred", "hundred", "100"], ["einhundert"]],
       ["tausend", ["one thousand", "thousand", "1000"], ["eintausend"]],
-      ["die Million", ["million", "1000000"], ["eine Million"]],
-      ["die Milliarde", ["billion", "1000000000"], ["eine Milliarde"]],
+      ["die Million", ["million", "1000000"], ["eine Million"], { show: "eine Million", hint: "Write it with its article, like in a sentence: eine …" }],
+      ["die Milliarde", ["billion", "1000000000"], ["eine Milliarde"], { show: "eine Milliarde", hint: "Write it with its article, like in a sentence: eine …" }],
       ["erste", ["first", "1st"]],
       ["zweite", ["second (2nd)", "second", "2nd"]],
       ["dritte", ["third", "3rd"]],

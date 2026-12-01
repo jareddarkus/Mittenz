@@ -6,7 +6,7 @@ new Function("window", fs.readFileSync(path.join(__dirname, "..", "data.js"), "u
 const D = win.MITTENZ_DATA;
 const capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const out = new Set();
-D.vocab.forEach((t) => t.words.forEach((w) => out.add(w.de)));
+D.vocab.forEach((t) => t.words.forEach((w) => { out.add(w.de); if (w.show) out.add(w.show); })); // `show` = how an exam displays the correct answer
 D.grammar.forEach((t) => t.exercises.forEach((e) => {
   const text = e.text.replace(/___(\s+___)+/g, "___"); // same normalisation as startQuiz in app.js
   const start = /^\s*___/.test(text); // a blank at the start means the answer is capitalized in the app
