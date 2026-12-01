@@ -719,6 +719,7 @@
       ["oder", ["or"]],
       ["aber", ["but"]],
       ["denn", ["because", "for"]],
+      ["weil", ["because"]],
       ["also", ["so", "therefore", "well"]],
       ["dann", ["then"]],
       ["so", ["like this", "so", "this way"]],
