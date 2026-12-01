@@ -225,7 +225,19 @@
     else location.hash = h;
   }
 
+  // Remember how far the lists (levels / topics) were scrolled: after an exam or a review you land at the same height again.
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  const scrollMem = {};
+  let lastHash = null;
+  const LIST_ROUTE = /^#\/(words|grammar|verbs)(\/[A-C][12])?\/?$/;
   function route() {
+    if (lastHash !== null && !state.lesson) scrollMem[lastHash] = window.scrollY; // where the page we are leaving was scrolled to
+    lastHash = location.hash;
+    routeInner();
+    const y = scrollMem[lastHash];
+    if (y && LIST_ROUTE.test(lastHash)) { window.scrollTo(0, y); requestAnimationFrame(() => window.scrollTo(0, y)); }
+  }
+  function routeInner() {
     cleanupLesson();
     window.scrollTo(0, 0);
     const [a, b, c, d] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
