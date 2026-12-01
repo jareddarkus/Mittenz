@@ -725,3 +725,16 @@ table.conj { width: 100%; border-collapse: collapse; margin-top: 8px; }
 .tab:active { transform: none; opacity: 0.85; }
 .tab.active svg { transform: none; }
 .tab.pop svg { animation: none; }
+
+/* Verbs: two thin progress lines (meaning / conjugating) with the count next to the bar, and two exam buttons */
+.vbars { display: flex; flex-direction: column; gap: 9px; }
+.pthin { display: flex; align-items: center; gap: 10px; }
+.pthin .pt-name { flex: 0 0 92px; font-size: 13px; font-weight: 800; color: var(--muted); }
+.pthin .pbar.thin { flex: 1; height: 10px; }
+.pthin .pt-count { flex: 0 0 auto; min-width: 38px; text-align: right; font-size: 13px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+.level-card .pthin .pt-name { flex-basis: 82px; }
+.tc-actions.three .btn { padding-left: 6px; padding-right: 6px; font-size: 14px; }
+.all-two, .practice-two { display: flex; gap: 12px; }
+.all-two .btn, .practice-two .btn { flex: 1; }
+.practice-two { margin-top: 26px; }
+.practice-two .practice { margin-top: 0; }

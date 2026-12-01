@@ -66,7 +66,7 @@
   applyTheme();
 
   /* ---------- state + API ---------- */
-  const blank = () => ({ xp: 0, streak: 0, data: { language: null, words: {}, grammar: {}, verbs: {} } });
+  const blank = () => ({ xp: 0, streak: 0, data: { language: null, words: {}, grammar: {}, verbs: {}, vmeaning: {} } });
   const state = { token: store.get("mittenz_token"), user: null, progress: blank(), netError: false, lesson: null };
 
   async function api(path, opts = {}) {
@@ -92,7 +92,7 @@
 
   function normProgress(p) {
     const d = (p && p.data) || {};
-    return { xp: (p && p.xp) || 0, streak: (p && p.streak) || 0, data: { ...d, language: d.language || null, words: d.words || {}, grammar: d.grammar || {}, verbs: d.verbs || {} } };
+    return { xp: (p && p.xp) || 0, streak: (p && p.streak) || 0, data: { ...d, language: d.language || null, words: d.words || {}, grammar: d.grammar || {}, verbs: d.verbs || {}, vmeaning: d.vmeaning || {} } };
   }
 
   let saveTimer = null;
@@ -255,6 +255,7 @@
         if (/^[A-C][12]$/.test(b)) return topics(a, b);
         if (b === "learn" && c) return a === "words" ? wordsTopic(c) : a === "verbs" ? verbsTopic(c) : grammarTopic(c);
         if (b === "exams" && c === "play" && d) return startQuiz(a, d);
+        if (a === "verbs" && b === "meaning" && c === "play" && d) return startQuiz("verbs", d, "meaning");
         return go(a, true); // old links (#/words/learn, #/words/exams) land on the topics
       case "social": return social().route([b, c].filter(Boolean));
       case "profile": return profileScreen();
@@ -376,21 +377,31 @@
   const gramCounts = (t) => tally(t.exercises.map((e) => e.id), gramSt);
   const verbSt = (id) => stOf(state.progress.data.verbs[id]);
   const verbCounts = (t) => tally(t.verbs.map((v) => v.id), verbSt);
+  // Verbs have TWO separate progress lines: conjugating (data.verbs) and knowing what the verb means (data.vmeaning).
+  const vmSt = (id) => stOf(state.progress.data.vmeaning[id]);
+  const vmCounts = (t) => tally(t.verbs.map((v) => v.id), vmSt);
   // Progress bar: green = known, orange = in progress; the count (known/total) is inside it:
   // white on the colored part, gray on the rest (see .pbar in styles.css).
   const pbar = (c) => {
     const k = c.total ? Math.round((c.known / c.total) * 100) : 0, a = c.total ? Math.round(((c.known + c.prog) / c.total) * 100) : 0;
     return `<div class="pbar" style="--p:${a}%"><div class="fill prog" style="width:${a}%"></div><div class="fill" style="width:${k}%"></div><span class="lbl">${c.known}/${c.total}</span></div>`;
   };
+  // Verbs show two thin bars (meaning / conjugating) with the count NEXT to each bar.
+  const pthin = (c, label) => {
+    const k = c.total ? Math.round((c.known / c.total) * 100) : 0, p = c.total ? Math.round(((c.known + c.prog) / c.total) * 100) : 0;
+    return `<div class="pthin"><span class="pt-name">${label}</span><div class="pbar thin"><div class="fill prog" style="width:${p}%"></div><div class="fill" style="width:${k}%"></div></div><span class="pt-count">${c.known}/${c.total}</span></div>`;
+  };
+  const vbars = (m, c) => `<div class="vbars">${pthin(m, "Meaning")}${pthin(c, "Conjugating")}</div>`;
   // A topic card is collapsed: tap it to reveal its Review + Exam buttons (only one card is open at a time).
   const topicCard = (kind, t, c) => {
     const id = t.id, more = `tc-${kind}-${id}`;
+    const vb = kind === "verbs";
     return `<div class="topic-card">
       <div class="tc-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="${more}">
         <div class="tc-head"><div class="ico ${c.known === c.total ? "green" : ""}">${t.icon}</div><div class="tc-titles"><h3>${esc(t.name)}</h3><p>${esc(t.de)}</p></div><span class="tc-chev">${I.chev}</span></div>
-        ${pbar(c)}
+        ${vb ? vbars(vmCounts(t), c) : pbar(c)}
       </div>
-      <div class="tc-more" id="${more}" inert><div class="tc-more-in"><div class="tc-actions"><a class="btn btn-white" href="#/${kind}/learn/${id}">Review</a><a class="btn btn-green" href="#/${kind}/exams/play/${id}">Exam</a></div></div></div></div>`;
+      <div class="tc-more" id="${more}" inert><div class="tc-more-in"><div class="tc-actions${vb ? " three" : ""}"><a class="btn btn-white" href="#/${kind}/learn/${id}">Review</a>${vb ? `<a class="btn btn-blue" href="#/verbs/meaning/play/${id}">Meaning</a><a class="btn btn-green" href="#/verbs/exams/play/${id}">Conjugate</a>` : `<a class="btn btn-green" href="#/${kind}/exams/play/${id}">Exam</a>`}</div></div></div></div>`;
   };
 
   function setTopicOpen(card, open, quiet) {
@@ -421,8 +432,8 @@
   const topicLevel = (t) => t.level || "A1"; // a topic without a level is A1
   const kindList = (kind) => (kind === "words" ? D.vocab : kind === "verbs" ? D.verbs : D.grammar);
   const topicsOf = (kind, level) => kindList(kind).filter((t) => topicLevel(t) === level);
-  const topicCounts = (kind, t) => (kind === "words" ? counts(t) : kind === "verbs" ? verbCounts(t) : gramCounts(t));
-  const levelCounts = (kind, level) => topicsOf(kind, level).reduce((a, t) => { const c = topicCounts(kind, t); return { known: a.known + c.known, prog: a.prog + c.prog, total: a.total + c.total }; }, { known: 0, prog: 0, total: 0 });
+  const topicCounts = (kind, t, mode) => (kind === "words" ? counts(t) : kind === "verbs" ? (mode === "meaning" ? vmCounts(t) : verbCounts(t)) : gramCounts(t));
+  const levelCounts = (kind, level, mode) => topicsOf(kind, level).reduce((a, t) => { const c = topicCounts(kind, t, mode); return { known: a.known + c.known, prog: a.prog + c.prog, total: a.total + c.total }; }, { known: 0, prog: 0, total: 0 });
   // Which topics an exam covers: "all", "level-A1" (every topic of that level) or one topic id.
   const examTopics = (kind, id) => { const list = kindList(kind); return id === "all" ? list : id.startsWith("level-") ? topicsOf(kind, id.slice(6)) : list.filter((t) => t.id === id); };
   const backFor = (kind, id) => { if (id.startsWith("level-")) return `#/${kind}/${id.slice(6)}`; const t = examTopics(kind, id)[0]; return t ? `#/${kind}/${topicLevel(t)}` : `#/${kind}`; };
@@ -432,7 +443,7 @@
       ${LEVELS.map(([id, name]) => {
         const list = topicsOf(kind, id);
         if (!list.length) return `<div class="level-card locked" aria-disabled="true"><div class="lv-badge">${id}</div><div class="lv-body"><h3>${name}</h3><p>Coming soon</p></div><span class="lv-lock">${I.lock}</span></div>`;
-        return `<a class="level-card" href="#/${kind}/${id}"><div class="lv-badge">${id}</div><div class="lv-body"><h3>${name}</h3>${pbar(levelCounts(kind, id))}</div><span class="lv-chev">${I.chev}</span></a>`;
+        return `<a class="level-card" href="#/${kind}/${id}"><div class="lv-badge">${id}</div><div class="lv-body"><h3>${name}</h3>${kind === "verbs" ? vbars(levelCounts(kind, id, "meaning"), levelCounts(kind, id)) : pbar(levelCounts(kind, id))}</div><span class="lv-chev">${I.chev}</span></a>`;
       }).join("")}`);
   }
 
@@ -440,7 +451,7 @@
     const list = topicsOf(kind, level);
     if (!list.length) return go(kind, true);
     tabScreen(kind, `${head(level, "#/" + kind, SECTIONS[kind].title)}
-      <div class="all-box"><a class="btn btn-blue" href="#/${kind}/exams/play/level-${level}">Exam: all topics</a></div>
+      <div class="all-box">${kind === "verbs" ? `<div class="all-two"><a class="btn btn-blue" href="#/verbs/meaning/play/level-${level}">Meaning: all topics</a><a class="btn btn-green" href="#/verbs/exams/play/level-${level}">Conjugate: all topics</a></div>` : `<a class="btn btn-blue" href="#/${kind}/exams/play/level-${level}">Exam: all topics</a>`}</div>
       ${list.map((t) => topicCard(kind, t, topicCounts(kind, t))).join("")}`);
   }
 
@@ -492,7 +503,7 @@
       <div class="summary">${pbar(c)}</div>
       ${t.verbs.map(verbCard).join("")}
       <div class="legend"><span class="known"><span class="dot"></span>known</span><span class="prog"><span class="dot"></span>in progress</span><span><span class="dot"></span>not learned yet</span></div>
-      <a class="btn btn-green practice" href="#/verbs/exams/play/${t.id}">Take the exam</a>`);
+      <div class="practice-two"><a class="btn btn-blue practice" href="#/verbs/meaning/play/${t.id}">Meaning exam</a><a class="btn btn-green practice" href="#/verbs/exams/play/${t.id}">Conjugate exam</a></div>`);
   }
   // Exam pronouns (always random, never attached to the verb): key -> [label shown, form index, spoken text, hint]
   const PRON = {
@@ -505,10 +516,21 @@
   // The complete correct sentence for feedback and for reading aloud: blank filled, without the "(infinitive)" hint.
   const fullSentence = (q) => q.text.replace("___", q.display).replace(/\s*\([^)]*\)\s*$/, "");
   const sayOf = (q) => q.sayText || fullSentence(q); // what is read aloud (a verb exam reads "sie ..." for the formal Sie)
-  const fullTopics = (kind) => new Set(kindList(kind).filter((t) => { const c = topicCounts(kind, t); return c.total > 0 && c.known === c.total; }).map((t) => t.id));
-  function startQuiz(kind, topicId) {
+  const fullTopics = (kind, mode) => new Set(kindList(kind).filter((t) => { const c = topicCounts(kind, t, mode); return c.total > 0 && c.known === c.total; }).map((t) => t.id));
+  function startQuiz(kind, topicId, mode) {
     let qs = [];
-    if (kind === "words") {
+    if (kind === "verbs" && mode === "meaning") {
+      // Verb MEANING exam: same rules as vocabulary (gray = German shown, you write the English; orange = English shown, you write the German; green = either way).
+      const pool = examTopics("verbs", topicId).flatMap((t) => t.verbs);
+      const stats = state.progress.data.vmeaning, st = (v) => stOf(stats[v.id]);
+      const picked = prioritySample(pool, st, (v) => 1 / (1 + (((stats[v.id] || {}).r) || 0) * 0.3), Math.min(10, pool.length));
+      const everyVerb = D.verbs.flatMap((t) => t.verbs);
+      const noTo = (e) => e.replace(/^to /, "");
+      const writesGerman = (v) => (st(v) === 0 ? false : st(v) === 1 ? true : Math.random() < 0.5);
+      qs = shuffle(picked).map((v) => writesGerman(v)
+        ? { kind: "word", vm: true, id: v.id, dir: "en-de", prompt: v.en[0], answers: [v.inf, ...everyVerb.filter((o) => o.id !== v.id && o.en[0] === v.en[0]).map((o) => o.inf)], display: v.inf, noun: false }
+        : { kind: "word", vm: true, id: v.id, dir: "de-en", prompt: v.inf, answers: [...v.en, ...v.en.map(noTo)], display: v.en[0], noun: false });
+    } else if (kind === "words") {
       const pool = examTopics("words", topicId).flatMap((t) => t.words);
       const stats = state.progress.data.words, n = Math.min(10, pool.length);
       const st = (w) => stOf(stats[w.id]), rt = (w) => (stats[w.id] || {}).r || 0;
@@ -552,7 +574,7 @@
     }
     if (!qs.length) return go(kind, true);
     prefetchClips(qs.map((q) => (q.kind === "gram" ? sayOf(q) : q.dir === "de-en" ? q.prompt : q.display))); // the recordings are ready before they are needed
-    state.lesson = { doneBefore: fullTopics(kind), kind, topicId, qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: backFor(kind, topicId) };
+    state.lesson = { doneBefore: fullTopics(kind, mode), kind, mode, topicId, qs, i: 0, typed: "", phase: "answer", correct: 0, results: [], modal: false, back: backFor(kind, topicId) };
     window.addEventListener("keydown", onKey);
     document.documentElement.classList.add("lesson-lock");
     clearInterval(vvTimer); vvTimer = setInterval(syncViewport, 300); // keeps the lesson exactly as tall as the visible area, even if the phone forgets to tell us
@@ -957,7 +979,7 @@
   }
 
   function record(q, ok) {
-    const bucket = q.verb ? state.progress.data.verbs : q.kind === "word" ? state.progress.data.words : state.progress.data.grammar;
+    const bucket = q.vm ? state.progress.data.vmeaning : q.verb ? state.progress.data.verbs : q.kind === "word" ? state.progress.data.words : state.progress.data.grammar;
     const s = bucket[q.id] || (bucket[q.id] = { r: 0, w: 0, last: null });
     let v = stOf(s);
     if (ok) {
@@ -1055,7 +1077,7 @@
     const mood = pct >= 80 ? "Excited3" : pct >= 50 ? "Excited2" : "Normal3";
     const title = pct === 100 ? "Perfect!" : pct >= 80 ? "Great job!" : pct >= 50 ? "Nice work!" : "Keep practicing!";
     const missed = L.results.filter((r) => !r.ok);
-    const newly = kindList(L.kind).filter((t) => fullTopics(L.kind).has(t.id) && !L.doneBefore.has(t.id)); // topics you just completed
+    const newly = kindList(L.kind).filter((t) => fullTopics(L.kind, L.mode).has(t.id) && !L.doneBefore.has(t.id)); // topics you just completed
     render(`<div class="screen results">
       ${mascot(mood, "lg", "bob")}<h1>${title}</h1>
       <div class="stats"><div class="stat g"><div class="k">Correct</div><div class="v">${L.correct}/${L.qs.length}</div></div><div class="stat b"><div class="k">Accuracy</div><div class="v">${pct}%</div></div></div>
@@ -1069,7 +1091,7 @@
     }));
     // Not perfect? Offer to take the same exam again (a fresh draw, which favors the words/sentences you missed).
     const rt = $("#retake");
-    if (rt) rt.onclick = () => { window.scrollTo(0, 0); startQuiz(L.kind, L.topicId); };
+    if (rt) rt.onclick = () => { window.scrollTo(0, 0); startQuiz(L.kind, L.topicId, L.mode); };
   }
 
   function confirmQuit() {
