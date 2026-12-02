@@ -666,11 +666,12 @@
   document.addEventListener("click", () => setTimeout(() => { const el = $("#audioStatus"); if (el) el.textContent = audioStatus(); }, 700)); // keeps the Profile status line current
   // Clicking Review or Exam (topic buttons, "Exam: all topics", "Take the exam") plays the "open" sound.
   document.addEventListener("pointerdown", (e) => {
-    ensureAudio(); unlockVoice();
+    ensureAudio(); unlockVoice(); retryBlocked(e);
     const t = e.target;
     if (t && t.closest && t.closest(".tc-more a, .all-box .btn, .practice")) play("open");
   }, true);
   document.addEventListener("keydown", () => { ensureAudio(); unlockVoice(); }, { once: true, capture: true });
+  document.addEventListener("keydown", (e) => retryBlocked(e), true);
   document.addEventListener("click", () => unlockVoice(), true);
 
   /* ---------- voice: reads German aloud with the device's built-in voice (free, no setup) ---------- */
@@ -726,7 +727,14 @@
   }
   // With an emotion (inside an exam) the cat talks exactly while the voice speaks: its mouth starts moving when the
   // sound starts and stops when it ends, so the animation and the audio stay together.
-  let speechId = 0;
+  let speechId = 0, blockedSpeech = null;
+  function retryBlocked(e) { // the browser refused to auto-play (no recent tap): play it on the player's next tap / key press instead
+    const b = blockedSpeech; blockedSpeech = null;
+    if (!b || b.id !== speechId || Date.now() - b.at > 20000 || !state.lesson) return;
+    if (e.target && e.target.closest && e.target.closest("#bottom, .speak, .x, .modal")) return; // Check/Continue/speaker/quit do their own thing
+    if (e.type === "keydown" && e.key === "Enter") return;
+    playClip(b.text, b.emotion, b.id);
+  }
   // The recorded voice is the only one the owner wants to hear. The device voice is a last resort that speaks ONLY when the
   // recording itself cannot be loaded or played (never when the browser merely blocked auto-play, never after a recording
   // has started, never for an interrupted request), so one word is never said twice.
@@ -744,7 +752,7 @@
     voiceEl.onerror = fallback; // the file would not load: device voice
     voiceEl.src = clipBlob.get(text) || "assets/audio/" + clips[text];
     const p = voiceEl.play();
-    if (p && p.catch) p.catch((e) => { if (e && (e.name === "NotSupportedError" || e.name === "EncodingError")) fallback(); }); // blocked (NotAllowed) or interrupted (Abort): stay quiet, the speaker button works
+    if (p && p.catch) p.catch((e) => { if (e && (e.name === "NotSupportedError" || e.name === "EncodingError")) fallback(); else if (e && e.name === "NotAllowedError" && id === speechId) blockedSpeech = { text, emotion, id, at: Date.now() }; }); // blocked (NotAllowed) or interrupted (Abort): stay quiet, the speaker button works
   }
   function speakSynth(text, emotion, id) {
     if (!synth || !text) return;
@@ -836,7 +844,8 @@
     L.shift = false;
     speechId++; stopSpeech(); // a new question: stop reading the last one
     const reads = q.kind === "word" && q.dir === "de-en" && willSpeak(q.prompt);
-    if (reads) setTimeout(() => { if (state.lesson === L && L.qs[L.i] === q) autoSpeak(q.prompt, "Normal"); }, 250); // German prompt is read aloud, the cat talks with it
+    // German prompt is read aloud, the cat talks with it. After Continue it starts inside that tap (allowed by every browser); the very first question has no tap to ride on, so it waits a moment.
+    if (reads) { if (L.i > 0) autoSpeak(q.prompt, "Normal"); else setTimeout(() => { if (state.lesson === L && L.qs[L.i] === q) autoSpeak(q.prompt, "Normal"); }, 250); }
     else talk("Normal", 150); // otherwise the cat "says" the question with a short animation
     if (prevPct !== pct) requestAnimationFrame(() => requestAnimationFrame(() => { const f = $(".progress .fill"); if (f) f.style.width = pct + "%"; }));
     $("#quit").onclick = confirmQuit;
@@ -1049,7 +1058,7 @@
       <button class="btn ${ok ? "btn-green" : "btn-red"}" id="next" type="button">Continue</button></div>`;
     $("#next").onclick = next;
     const emo = ok ? "Excited" : "Decisive", reads = willSpeak(say);
-    if (reads) setTimeout(() => { if (state.lesson === L && L.qs[L.i] === q) autoSpeak(say, emo); }, 0); // starts right away; the soft chime plays underneath
+    if (reads) autoSpeak(say, emo); // starts right away INSIDE the tap/Enter (browsers only allow sound that starts from a user action); the soft chime plays underneath
     ["#blank", "#box"].forEach((s) => $(s) && $(s).classList.add(ok ? "ok" : "no"));
     $$(".caret").forEach((c) => c.remove());
     const mc = $("#mascot");
