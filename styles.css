@@ -206,7 +206,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 #typed { white-space: pre; }
 .answer-box {
   margin-top: 26px; min-height: 66px; display: flex; align-items: center; flex-wrap: wrap; padding: 0 6px;
-  border-top: 2px solid var(--line); border-bottom: 2px solid var(--line); font-size: 25px; color: var(--strong);
+  border-bottom: 2px solid var(--line); font-size: 25px; color: var(--strong);
 }
 .answer-box.ok { color: var(--green-t); } .answer-box.no { color: var(--red-t); }
 .caret { display: inline-block; width: 2px; height: 28px; margin-left: 1px; background: var(--blue); animation: blink 1s steps(1) infinite; }
