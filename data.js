@@ -413,7 +413,7 @@
       ["der Preis", ["price", "prize", "cost"]],
       ["teuer", ["expensive", "costly"]],
       ["billig", ["cheap"], ["günstig"]],
-      ["günstig", ["affordable", "inexpensive", "cheap", "good value", "favorable", "reasonably priced"]],
+      ["günstig", ["affordable", "inexpensive", "cheap", "good value", "good deal", "favorable", "reasonably priced"]],
       ["das Angebot", ["offer", "special offer", "deal"]],
       ["der Automat", ["vending machine", "ticket machine", "machine"]],
     ]),
